@@ -42,6 +42,18 @@ A full-stack **Real-Time Property Rental, Maintenance & Amenity Management Platf
 4. **Super Admin**:
    - Sign in with the same Super Admin account (`admin@demo.com` / `password123`) and click **Website Admin** to monitor all listings, view customer inquiries, and moderate/remove listings.
 
+### C. Demo Accounts (Email & Password)
+
+| Role | Email (ID) | Password | Access |
+| :--- | :--- | :--- | :--- |
+| **Super Admin** | `admin@demo.com` | `password123` | Owner Management (`/owners`) & Website Admin (`/explore`) |
+| **Property Owner (Main)** | `owner@demo.com` | `password123` | SaaS Operations (`/`) & Own Listings (`/explore`) |
+| **Property Owner** | `elena.owner@demo.com` | `password123` | Own Listings & Operations (isolated) |
+| **Property Owner** | `marcus.owner@demo.com` | `password123` | Own Listings & Operations (isolated) |
+| **Property Owner** | `priya.owner@demo.com` | `password123` | Own Listings & Operations (isolated) |
+| **Tenant / Customer** | `tenant@demo.com` | `password123` | Tenant Dashboard (`/`) & Rent/Buy Inquiries (`/explore`) |
+| **Maintenance Staff** | `staff@demo.com` | `password123` | Staff Tasks & Maintenance Updates (`/`) |
+
 ---
 
 ## 3. Technology Stack & Architecture
