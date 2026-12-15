@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #0f766e;
+  --color-secondary: #14b8a6;
+  --color-accent: #0369a1;
+  --color-background: #f0fdfa;
+  --color-foreground: #0f172a;
+}
+
+@layer base {
+  body {
+    @apply bg-[#F0FDFA] text-slate-900 antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

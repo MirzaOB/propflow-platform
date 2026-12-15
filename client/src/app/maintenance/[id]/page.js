@@ -1,0 +1,197 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useState } from 'react';
+import { useApp } from '../../../context/AppContext';
+import { API_URL, api } from '../../../lib/api';
+
+const STATUS_BADGES = {
+  Pending: 'bg-amber-50 text-amber-800 border-amber-200',
+  'In Progress': 'bg-sky-50 text-sky-800 border-sky-200',
+  Completed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+};
+
+export default function MaintenanceDetailPage() {
+  const { id } = useParams();
+  const { user, requests, staffList, refresh } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const item = requests.find((r) => String(r.request_id) === String(id));
+  const role = (user?.role || '').toLowerCase();
+  const canManage = role === 'owner' || role === 'staff';
+
+  if (!item) {
+    return (
+      <div className="bg-white/90 rounded-2xl border border-teal-100 p-8 text-center space-y-3">
+        <p className="text-sm text-slate-600">Maintenance request #{id} not found.</p>
+        <Link href="/maintenance" className="inline-block text-xs font-medium text-teal-700 hover:text-teal-900">
+          &larr; Back to Maintenance Requests
+        </Link>
+      </div>
+    );
+  }
+
+  async function handleStatus(nextStatus) {
+    setError('');
+    setBusy(true);
+    try {
+      await api.updateMaintenanceStatus(item.request_id, nextStatus);
+      await refresh();
+    } catch (err) {
+      setError(err.message || 'Status update failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAssign(staffId) {
+    if (!staffId) return;
+    setError('');
+    setBusy(true);
+    try {
+      await api.assignMaintenance(item.request_id, staffId);
+      await refresh();
+    } catch (err) {
+      setError(err.message || 'Assignment failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const badge = STATUS_BADGES[item.status] || 'bg-slate-100 text-slate-700 border-slate-200';
+  const steps = [
+    { label: 'Submitted (Pending)', done: true, date: item.created_date },
+    { label: 'In Progress', done: item.status === 'In Progress' || item.status === 'Completed' },
+    { label: 'Completed', done: item.status === 'Completed', date: item.resolution_date },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <Link href="/maintenance" className="text-xs font-medium text-teal-700 hover:text-teal-900">
+          &larr; Back to Maintenance Requests
+        </Link>
+        <span className={`px-3 py-1 rounded-full text-xs font-medium border ${badge}`}>
+          {item.status}
+        </span>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white/90 rounded-2xl border border-teal-100 p-6 shadow-sm space-y-5">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Request #{item.request_id}</p>
+            <h2 className="text-lg font-semibold text-slate-900 mt-1">{item.issue_description}</h2>
+            {item.attachment_url && (
+              <div className="mt-4">
+                <p className="text-xs font-medium text-slate-600 mb-2">Attached Photo</p>
+                <img
+                  src={`${API_URL}${item.attachment_url}`}
+                  alt={`Attachment for request #${item.request_id}`}
+                  className="max-h-64 rounded-xl border border-slate-200 object-contain bg-slate-50"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-slate-100 text-xs">
+            <div>
+              <span className="text-slate-500 block">Property</span>
+              <span className="font-medium text-slate-900">{item.property_name}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Unit</span>
+              <span className="font-medium text-slate-900">{item.unit_number ? `Unit ${item.unit_number}` : 'General'}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Reported By</span>
+              <span className="font-medium text-slate-900">{item.tenant_name}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 block">Assigned Staff</span>
+              <span className="font-medium text-slate-900">{item.assigned_staff_name || 'Unassigned'}</span>
+            </div>
+          </div>
+
+          {canManage && (
+            <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
+              <label htmlFor="detail-staff" className="text-xs font-medium text-slate-700">
+                Assign Staff:
+              </label>
+              <select
+                id="detail-staff"
+                value={item.assigned_staff_id || ''}
+                disabled={busy}
+                onChange={(e) => handleAssign(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              >
+                <option value="">Select staff...</option>
+                {staffList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+
+              <div className="ml-auto flex items-center gap-2">
+                {item.status !== 'In Progress' && item.status !== 'Completed' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleStatus('In Progress')}
+                    className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    Mark In Progress
+                  </button>
+                )}
+                {item.status !== 'Completed' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleStatus('Completed')}
+                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    Mark Completed
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white/90 rounded-2xl border border-teal-100 p-6 shadow-sm space-y-4">
+          <h3 className="text-sm font-semibold text-slate-900">Status Timeline</h3>
+          <ol className="space-y-4">
+            {steps.map((step) => (
+              <li key={step.label} className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 h-3 w-3 rounded-full shrink-0 ${
+                    step.done ? 'bg-teal-700' : 'bg-slate-200'
+                  }`}
+                  aria-hidden="true"
+                />
+                <div className="text-xs">
+                  <p className={`font-medium ${step.done ? 'text-slate-900' : 'text-slate-400'}`}>
+                    {step.label}
+                  </p>
+                  {step.date && (
+                    <p className="text-slate-500 mt-0.5">
+                      {new Date(step.date).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+}
