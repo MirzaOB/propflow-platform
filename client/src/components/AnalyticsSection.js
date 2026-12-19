@@ -89,7 +89,7 @@ export default function AnalyticsSection({ analytics }) {
       <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-slate-800">
               SLA &le; 48h Compliance
             </span>
             <span className="text-sm font-semibold text-teal-700">
@@ -119,7 +119,7 @@ export default function AnalyticsSection({ analytics }) {
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
-          <span className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+          <span className="block text-xs font-semibold text-slate-800">
             Amenity Utilization
           </span>
           {amenityUsage.length === 0 ? (

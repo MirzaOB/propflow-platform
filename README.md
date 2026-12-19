@@ -8,7 +8,7 @@ A full-stack **Real-Time Property Rental, Maintenance & Amenity Management Platf
 
 | Portal | URL | Purpose | Roles |
 | :--- | :--- | :--- | :--- |
-| **PropFlow Property SaaS** | `/` | End-to-end rental operations, maintenance tracking, amenity bookings, rent invoices, staff payroll, analytics, and real-time SSE notifications. | `super_admin`, `owner`, `tenant`, `staff` |
+| **PropFlow Property SaaS** | `/` | Rental operations, maintenance tracking, amenity bookings, rent invoices, staff payroll, analytics, and real-time SSE notifications. | `super_admin`, `owner`, `tenant`, `staff` |
 | **PropFlow Homes (Buy & Rent Website)** | `/explore` | Public property marketplace with WebP image galleries, owner contact details, Rent/Buy inquiries, and owner-isolated listing management. | Guest, Customer (`tenant`), Property Owner (`owner`), `super_admin` |
 
 ---

@@ -457,16 +457,11 @@ export default function ExplorePropertiesPage() {
         <section className="relative overflow-hidden border-b border-teal-100/80 bg-gradient-to-b from-white via-[#F0FDFA] to-[#E6FAF5]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
             <div className="max-w-3xl">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100/70 border border-teal-200 text-teal-800 text-xs font-semibold">
-                Direct Owner Listings &amp; Verified Properties
-              </span>
-              <h1 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 leading-[1.15]">
-                Find a place you&apos;ll love to{' '}
-                <span className="text-teal-700">rent</span> or{' '}
-                <span className="text-sky-700">own</span>.
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 leading-[1.15]">
+                Find a place to rent or own.
               </h1>
               <p className="mt-3 text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-                Explore curated residences with crisp WebP photo galleries, transparent pricing, and direct access to verified property owners.
+                Browse rental and sale listings with WebP photo galleries, pricing, and direct owner contact details.
               </p>
             </div>
 
@@ -815,24 +810,24 @@ export default function ExplorePropertiesPage() {
                       <button
                         type="button"
                         onClick={() => openPropertyDetails(p)}
-                        className="cursor-pointer px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition duration-200"
+                        className="cursor-pointer px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                       >
                         Details
                       </button>
-                      {canRent && (
+                      {!isOwner && canRent && (
                         <button
                           type="button"
                           onClick={() => openPropertyDetails(p, 'Rent')}
-                          className="cursor-pointer flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition duration-200"
+                          className="cursor-pointer flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                         >
                           Rent
                         </button>
                       )}
-                      {canBuy && (
+                      {!isOwner && canBuy && (
                         <button
                           type="button"
                           onClick={() => openPropertyDetails(p, 'Buy')}
-                          className="cursor-pointer flex-1 py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold shadow-sm transition duration-200"
+                          className="cursor-pointer flex-1 py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold shadow-sm transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
                           Buy
                         </button>
@@ -842,14 +837,14 @@ export default function ExplorePropertiesPage() {
                           <button
                             type="button"
                             onClick={() => openEditModal(p)}
-                            className="cursor-pointer px-3 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-teal-800 text-xs font-semibold transition"
+                            className="cursor-pointer flex-1 px-3 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-teal-800 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteProperty(p)}
-                            className="cursor-pointer px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+                            className="cursor-pointer px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
                           >
                             Delete
                           </button>

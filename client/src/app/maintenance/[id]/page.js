@@ -203,13 +203,16 @@ export default function MaintenanceDetailPage() {
                         key={n}
                         type="button"
                         onClick={() => setRating(n)}
-                        className={`cursor-pointer px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                        className={`cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${
                           rating >= n
                             ? 'bg-teal-700 text-white border-teal-700'
                             : 'bg-white text-slate-600 border-slate-200'
                         }`}
                       >
-                        {n} ★
+                        <span>{n}</span>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-3.5 h-3.5">
+                          <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                        </svg>
                       </button>
                     ))}
                   </div>
