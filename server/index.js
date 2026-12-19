@@ -6,12 +6,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
+const rateLimit = require('express-rate-limit');
 const sharp = require('sharp');
 const { pool, initDb, hashPassword, verifyPassword } = require('./db');
 const { addClient, broadcast } = require('./sse');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
+
+// Production: require JWT_SECRET; development: safe fallback only
+if (process.env.NODE_ENV === 'production') {
+  if (!process.env.JWT_SECRET) {
+    console.error('FATAL: JWT_SECRET must be set in production environment');
+    process.exit(1);
+  }
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
@@ -21,7 +30,16 @@ app.use(
     credentials: true,
   })
 );
+
 app.use(express.json({ limit: '20mb' }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many authentication attempts, please try again later.' },
+});
 
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const MIME_TO_EXT = {
@@ -258,7 +276,7 @@ app.get('/api/uploads/:filename', (req, res) => {
 });
 
 app.get('/api/events', (req, res) => {
-  addClient(req, res);
+  addClient(req, res, verifyToken);
 });
 
 const POPULAR_EMAIL_DOMAINS = new Set([
@@ -327,7 +345,7 @@ async function validateRealEmail(rawEmail) {
   return { ok: true, email };
 }
 
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body || {};
     if (!name || !email || !password) {
@@ -362,7 +380,7 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
-app.post('/api/public/register-owner', async (req, res) => {
+app.post('/api/public/register-owner', authLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body || {};
     if (!name || !email || !password) {
@@ -392,7 +410,7 @@ app.post('/api/public/register-owner', async (req, res) => {
   }
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
@@ -401,7 +419,7 @@ app.post('/api/auth/login', async (req, res) => {
 
     const normalizedEmail = String(email).trim().toLowerCase();
     const result = await pool.query(
-      `SELECT id, name, email, password_hash, role, created_at
+      `SELECT id, name, email, password_hash, role, owner_id, created_at
        FROM users
        WHERE email = $1
        LIMIT 1`,
@@ -413,7 +431,13 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const user = sanitizeUser(result.rows[0]);
-    const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name,
+      owner_id: result.rows[0].owner_id || null,
+    });
     res.json({ token, user });
   } catch (err) {
     console.error('Login error:', err);
@@ -434,6 +458,30 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
   } catch (err) {
     console.error('Auth me error:', err);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.patch('/api/auth/password', authMiddleware, async (req, res) => {
+  try {
+    const { current_password, new_password } = req.body || {};
+    if (!current_password || !new_password || String(new_password).length < 6) {
+      return res.status(400).json({ error: 'current_password and new_password (min 6 chars) are required' });
+    }
+    const userRes = await pool.query(
+      `SELECT id, password_hash FROM users WHERE id = $1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (userRes.rowCount === 0 || !verifyPassword(String(current_password), userRes.rows[0].password_hash)) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    await pool.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [
+      hashPassword(String(new_password)),
+      req.user.id,
+    ]);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Change password error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -1111,7 +1159,8 @@ async function getMaintenanceById(requestId) {
             m.unit_id, un.unit_number,
             m.tenant_id, u.name AS tenant_name,
             ma.staff_id AS assigned_staff_id, su.name AS assigned_staff_name,
-            m.issue_description, m.attachment_url, m.status, m.created_date, m.resolution_date
+            m.issue_description, m.attachment_url, m.status, m.created_date, m.resolution_date,
+            m.satisfaction_rating, m.satisfaction_feedback
      FROM maintenance_requests m
      JOIN properties p ON p.id = m.property_id
      LEFT JOIN units un ON un.id = m.unit_id
@@ -1133,7 +1182,8 @@ app.get('/api/maintenance', authMiddleware, rejectSuperAdmin, async (req, res) =
               m.unit_id, un.unit_number,
               m.tenant_id, u.name AS tenant_name,
               ma.staff_id AS assigned_staff_id, su.name AS assigned_staff_name,
-              m.issue_description, m.attachment_url, m.status, m.created_date, m.resolution_date
+              m.issue_description, m.attachment_url, m.status, m.created_date, m.resolution_date,
+              m.satisfaction_rating, m.satisfaction_feedback
        FROM maintenance_requests m
        JOIN properties p ON p.id = m.property_id
        LEFT JOIN units un ON un.id = m.unit_id
@@ -1160,22 +1210,40 @@ app.post('/api/maintenance', authMiddleware, rejectSuperAdmin, async (req, res) 
 
     const attachmentUrl = image_data ? saveBase64Image(image_data) : null;
 
-    let propId = property_id ? Number(property_id) : null;
-    if (!propId) {
-      const firstProp = await pool.query(`SELECT id FROM properties ORDER BY id ASC LIMIT 1`);
-      if (firstProp.rowCount === 0) {
-        return res.status(400).json({ error: 'No property found' });
-      }
-      propId = firstProp.rows[0].id;
-    }
-
     let resolvedUnitId = unit_id ? Number(unit_id) : null;
+    let propId = property_id ? Number(property_id) : null;
+
     if (!resolvedUnitId) {
       const tenancyRes = await pool.query(
-        `SELECT unit_id FROM tenancies WHERE user_id = $1 AND is_active = TRUE ORDER BY id ASC LIMIT 1`,
+        `SELECT t.unit_id, un.property_id
+         FROM tenancies t
+         JOIN units un ON un.id = t.unit_id
+         WHERE t.user_id = $1 AND t.is_active = TRUE
+         ORDER BY t.id ASC LIMIT 1`,
         [req.user.id]
       );
       resolvedUnitId = tenancyRes.rows[0]?.unit_id || null;
+      if (!propId) propId = tenancyRes.rows[0]?.property_id || null;
+    } else if (!propId) {
+      const unitPropRes = await pool.query(
+        `SELECT property_id FROM units WHERE id = $1 LIMIT 1`,
+        [resolvedUnitId]
+      );
+      propId = unitPropRes.rows[0]?.property_id || null;
+    }
+
+    if (!propId) {
+      const ownerScopeId = req.user.role === 'owner' ? req.user.id : req.user.owner_id;
+      const scopedProp = ownerScopeId
+        ? await pool.query(
+            `SELECT id FROM properties WHERE owner_id = $1 ORDER BY id ASC LIMIT 1`,
+            [ownerScopeId]
+          )
+        : await pool.query(`SELECT id FROM properties ORDER BY id ASC LIMIT 1`);
+      if (scopedProp.rowCount === 0) {
+        return res.status(400).json({ error: 'No property found' });
+      }
+      propId = scopedProp.rows[0].id;
     }
 
     const insertRes = await pool.query(
@@ -1332,6 +1400,44 @@ app.patch('/api/maintenance/:id', authMiddleware, async (req, res) => {
   } catch (err) {
     console.error('Update maintenance error:', err);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/maintenance/:id/rating', authMiddleware, async (req, res) => {
+  try {
+    const requestId = Number(req.params.id);
+    const parsedRating = Number(req.body?.rating);
+    const feedback = req.body?.feedback ? String(req.body.feedback).trim() : null;
+    if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+      return res.status(400).json({ error: 'rating must be an integer between 1 and 5' });
+    }
+
+    const existing = await pool.query(
+      `SELECT request_id, tenant_id, status FROM maintenance_requests WHERE request_id = $1 LIMIT 1`,
+      [requestId]
+    );
+    if (existing.rowCount === 0) {
+      return res.status(404).json({ error: 'Maintenance request not found' });
+    }
+    if (Number(existing.rows[0].tenant_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'Only the reporting tenant can rate this request' });
+    }
+    if (existing.rows[0].status !== 'Completed') {
+      return res.status(400).json({ error: 'You can only rate completed maintenance requests' });
+    }
+
+    await pool.query(
+      `UPDATE maintenance_requests
+       SET satisfaction_rating = $1, satisfaction_feedback = $2
+       WHERE request_id = $3`,
+      [parsedRating, feedback, requestId]
+    );
+    const updated = await getMaintenanceById(requestId);
+    broadcast('maintenance:updated', updated);
+    return res.json(updated);
+  } catch (err) {
+    console.error('Rate maintenance error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -2178,7 +2284,9 @@ app.get('/api/analytics', authMiddleware, async (req, res) => {
              AVG(EXTRACT(EPOCH FROM (m.resolution_date - m.created_date)) / 3600)
                FILTER (WHERE m.status = 'Completed' AND m.resolution_date IS NOT NULL)::numeric,
              1
-           )::float AS avg_hours
+           )::float AS avg_hours,
+           ROUND(AVG(m.satisfaction_rating)::numeric, 2)::float AS avg_rating,
+           COUNT(m.satisfaction_rating)::int AS rated_count
          FROM maintenance_requests m
          ${isOwner ? 'JOIN properties p ON p.id = m.property_id WHERE p.owner_id = $1' : ''}`,
         ownerParams
@@ -2214,6 +2322,10 @@ app.get('/api/analytics', authMiddleware, async (req, res) => {
         completedCount: s.completed_count,
         slaRate,
         avgHours: s.avg_hours ?? null,
+      },
+      satisfaction: {
+        avgRating: s.avg_rating ?? null,
+        ratedCount: s.rated_count ?? 0,
       },
       amenityUsage: amenityRes.rows,
       revenue: revenueRes.rows[0],

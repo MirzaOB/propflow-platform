@@ -5,33 +5,6 @@ import { useState } from 'react';
 import { api, setToken } from '../lib/api';
 import LegalFooter from './LegalFooter';
 
-const DEMO_USERS = [
-  {
-    label: 'Tenant',
-    email: 'tenant@demo.com',
-    password: 'password123',
-    badge: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
-  },
-  {
-    label: 'Owner',
-    email: 'owner@demo.com',
-    password: 'password123',
-    badge: 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100',
-  },
-  {
-    label: 'Super Admin',
-    email: 'admin@demo.com',
-    password: 'password123',
-    badge: 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100',
-  },
-  {
-    label: 'Staff',
-    email: 'staff@demo.com',
-    password: 'password123',
-    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100',
-  },
-];
-
 export default function AuthView({ onAuthSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -53,20 +26,6 @@ export default function AuthView({ onAuthSuccess }) {
     }
   }
 
-  async function handleDemoLogin(demo) {
-    setError('');
-    setLoading(true);
-    try {
-      const res = await api.login(demo.email, demo.password);
-      if (res?.token) setToken(res.token);
-      onAuthSuccess(res?.user || res);
-    } catch (err) {
-      setError(err.message || `Demo login failed for ${demo.email}`);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-gradient-to-br from-[#F0FDFA] via-white to-sky-50">
       <div className="w-full max-w-md space-y-4">
@@ -80,7 +39,7 @@ export default function AuthView({ onAuthSuccess }) {
               PropFlow SaaS Login
             </h1>
             <p className="text-xs text-slate-600 mt-1">
-              Sign in for Owners, Tenants, Staff, and Super Admin
+              Sign in for Tenants &amp; Staff. <a href="/explore" className="underline text-teal-600/90 hover:text-teal-500">Sign up as Property Owner</a> for owner operations.
             </p>
           </div>
 

@@ -153,7 +153,12 @@ export function AppProvider({ children }) {
       setSseConnected(false);
       return;
     }
-    const es = new EventSource(`${API_URL}/api/events`);
+    const token = getToken();
+    if (!token) {
+      setSseConnected(false);
+      return;
+    }
+    const es = new EventSource(`${API_URL}/api/events?token=${encodeURIComponent(token)}`);
     es.onopen = () => setSseConnected(true);
     es.onerror = () => setSseConnected(false);
 

@@ -153,6 +153,10 @@ async function createTables() {
       ADD COLUMN IF NOT EXISTS unit_id INTEGER REFERENCES units(id) ON DELETE SET NULL;
     ALTER TABLE maintenance_requests
       ADD COLUMN IF NOT EXISTS attachment_url TEXT;
+    ALTER TABLE maintenance_requests
+      ADD COLUMN IF NOT EXISTS satisfaction_rating INTEGER CHECK (satisfaction_rating BETWEEN 1 AND 5);
+    ALTER TABLE maintenance_requests
+      ADD COLUMN IF NOT EXISTS satisfaction_feedback TEXT;
 
     CREATE TABLE IF NOT EXISTS maintenance_assignments (
       id SERIAL PRIMARY KEY,

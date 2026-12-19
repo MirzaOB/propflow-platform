@@ -17,6 +17,8 @@ export default function MaintenanceDetailPage() {
   const { user, requests, staffList, refresh } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [rating, setRating] = useState(5);
+  const [feedback, setFeedback] = useState('');
 
   const item = requests.find((r) => String(r.request_id) === String(id));
   const role = (user?.role || '').toLowerCase();
@@ -55,6 +57,20 @@ export default function MaintenanceDetailPage() {
       await refresh();
     } catch (err) {
       setError(err.message || 'Assignment failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRate(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api.rateMaintenance(item.request_id, rating, feedback);
+      await refresh();
+    } catch (err) {
+      setError(err.message || 'Could not submit rating');
     } finally {
       setBusy(false);
     }
@@ -162,6 +178,61 @@ export default function MaintenanceDetailPage() {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {item.status === 'Completed' && (
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                Tenant Satisfaction Rating
+              </h3>
+              {item.satisfaction_rating ? (
+                <div className="rounded-xl bg-teal-50/70 border border-teal-100 p-3.5 text-xs space-y-1">
+                  <p className="font-semibold text-teal-900">
+                    Rated {item.satisfaction_rating} / 5
+                  </p>
+                  {item.satisfaction_feedback && (
+                    <p className="text-slate-700">{item.satisfaction_feedback}</p>
+                  )}
+                </div>
+              ) : role === 'tenant' && Number(item.tenant_id) === Number(user?.id) ? (
+                <form onSubmit={handleRate} className="space-y-2.5">
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setRating(n)}
+                        className={`cursor-pointer px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                          rating >= n
+                            ? 'bg-teal-700 text-white border-teal-700'
+                            : 'bg-white text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {n} ★
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={feedback}
+                      onChange={(e) => setFeedback(e.target.value)}
+                      placeholder="Optional feedback on repair quality..."
+                      className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="cursor-pointer rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+                    >
+                      Submit
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="text-xs text-slate-500">Awaiting tenant feedback.</p>
+              )}
             </div>
           )}
         </div>

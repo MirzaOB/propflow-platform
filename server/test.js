@@ -302,7 +302,10 @@ test('Dashboard and SSE /api/events endpoints respond cleanly', async () => {
   assert.equal(typeof dash.bookings.active, 'number');
 
   const controller = new AbortController();
-  const sseRes = await fetch(`${baseUrl}/api/events`, { signal: controller.signal });
+  const sseRes = await fetch(`${baseUrl}/api/events`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: controller.signal,
+  });
   assert.equal(sseRes.status, 200);
   assert.ok(sseRes.headers.get('content-type')?.includes('text/event-stream'));
 
@@ -919,4 +922,61 @@ test('Cross-owner IDOR protection blocks owners from mutating another owner reso
     body: JSON.stringify({ property_id: owner1PropId, amenity_name: 'IDOR Pool' }),
   });
   assert.equal(amenityIdor.status, 403);
+});
+
+test('Completed maintenance rating updates analytics and user can change password', async () => {
+  const { token: tenantToken } = await login('tenant@demo.com');
+  const { token: ownerToken } = await login('owner@demo.com');
+
+  const createRes = await fetch(`${baseUrl}/api/maintenance`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tenantToken}` },
+    body: JSON.stringify({ issue_description: `Rating test ${Date.now()}` }),
+  });
+  assert.equal(createRes.status, 201);
+  const reqItem = await createRes.json();
+  createdMaintenanceIds.push(reqItem.request_id);
+
+  await fetch(`${baseUrl}/api/maintenance/${reqItem.request_id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
+    body: JSON.stringify({ status: 'Completed' }),
+  });
+
+  const rateRes = await fetch(`${baseUrl}/api/maintenance/${reqItem.request_id}/rating`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tenantToken}` },
+    body: JSON.stringify({ rating: 5, feedback: 'Fast repair!' }),
+  });
+  assert.equal(rateRes.status, 200);
+  const rated = await rateRes.json();
+  assert.equal(rated.satisfaction_rating, 5);
+
+  const analyticsRes = await fetch(`${baseUrl}/api/analytics`, {
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  assert.equal(analyticsRes.status, 200);
+  const analytics = await analyticsRes.json();
+  assert.ok(analytics.satisfaction.ratedCount >= 1);
+  assert.ok(analytics.satisfaction.avgRating >= 4);
+
+  const badPw = await fetch(`${baseUrl}/api/auth/password`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tenantToken}` },
+    body: JSON.stringify({ current_password: 'wrong', new_password: 'newpassword123' }),
+  });
+  assert.equal(badPw.status, 401);
+
+  const okPw = await fetch(`${baseUrl}/api/auth/password`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tenantToken}` },
+    body: JSON.stringify({ current_password: 'password123', new_password: 'newpassword123' }),
+  });
+  assert.equal(okPw.status, 200);
+
+  await fetch(`${baseUrl}/api/auth/password`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tenantToken}` },
+    body: JSON.stringify({ current_password: 'newpassword123', new_password: 'password123' }),
+  });
 });

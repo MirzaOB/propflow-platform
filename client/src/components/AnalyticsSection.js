@@ -17,6 +17,7 @@ export default function AnalyticsSection({ analytics }) {
   if (!analytics) return null;
 
   const sla = analytics.sla || {};
+  const satisfaction = analytics.satisfaction || {};
   const amenityUsage = analytics.amenityUsage || [];
   const revenue = analytics.revenue || {};
 
@@ -108,6 +109,13 @@ export default function AnalyticsSection({ analytics }) {
               ? ` · Avg ${sla.avgHours}h`
               : ''}
           </p>
+          <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs">
+            <span className="text-slate-600 font-medium">Tenant Satisfaction</span>
+            <span className="font-semibold text-teal-700">
+              {satisfaction.avgRating ? `${satisfaction.avgRating} / 5` : 'No ratings'}{' '}
+              {satisfaction.ratedCount ? `(${satisfaction.ratedCount})` : ''}
+            </span>
+          </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">

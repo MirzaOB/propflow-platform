@@ -70,6 +70,18 @@ export const api = {
 
   getMe: () => request('/api/auth/me'),
 
+  changePassword: (current_password, new_password) =>
+    request('/api/auth/password', {
+      method: 'PATCH',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
+  rateMaintenance: (id, rating, feedback) =>
+    request(`/api/maintenance/${id}/rating`, {
+      method: 'POST',
+      body: JSON.stringify({ rating, feedback }),
+    }),
+
   getDashboard: () => request('/api/dashboard'),
 
   getProperties: () => request('/api/properties'),
