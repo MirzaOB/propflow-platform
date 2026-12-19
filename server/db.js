@@ -78,6 +78,9 @@ async function createTables() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS upi_id TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS portal TEXT NOT NULL DEFAULT 'saas';
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_portal_check;
+    ALTER TABLE users ADD CONSTRAINT users_portal_check CHECK (portal IN ('saas', 'explore'));
 
     CREATE TABLE IF NOT EXISTS properties (
       id SERIAL PRIMARY KEY,
@@ -255,6 +258,8 @@ async function createTables() {
 
     CREATE INDEX IF NOT EXISTS idx_users_owner_role
       ON users (owner_id, role);
+    CREATE INDEX IF NOT EXISTS idx_users_portal
+      ON users (portal, email);
     CREATE INDEX IF NOT EXISTS idx_properties_owner_id
       ON properties (owner_id);
     CREATE INDEX IF NOT EXISTS idx_property_images_property_id
@@ -599,6 +604,19 @@ async function seedDatabase() {
          ($1, $2, $3, 'AC filter replacement & cooling check', 'In Progress', NOW() - INTERVAL '4 hours', NULL, NULL, NULL),
          ($1, $2, $3, 'Balcony door latch adjustment', 'Pending', NOW() - INTERVAL '1 hour', NULL, NULL, NULL)`,
       [propertyId, uId, tId]
+    );
+  }
+
+  // Dedicated Explore-portal demo accounts (isolated from PropFlow SaaS)
+  for (const expUser of [
+    { name: 'Explore Customer', email: 'explore.customer@demo.com', role: 'tenant' },
+    { name: 'Explore Property Owner', email: 'explore.owner@demo.com', role: 'owner' },
+  ]) {
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, role, portal)
+       VALUES ($1, $2, $3, $4, 'explore')
+       ON CONFLICT (email) DO UPDATE SET portal = 'explore'`,
+      [expUser.name, expUser.email, passwordHash, expUser.role]
     );
   }
 }

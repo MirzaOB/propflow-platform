@@ -1,19 +1,28 @@
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-const TOKEN_KEY = 'prop_platform_token';
+const SAAS_TOKEN_KEY = 'prop_platform_token';
+const EXPLORE_TOKEN_KEY = 'prop_explore_token';
+
+function getTokenKey() {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/explore')) {
+    return EXPLORE_TOKEN_KEY;
+  }
+  return SAAS_TOKEN_KEY;
+}
 
 export function getToken() {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+  return localStorage.getItem(getTokenKey());
 }
 
 export function setToken(token) {
   if (typeof window === 'undefined') return;
+  const key = getTokenKey();
   if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(key, token);
   } else {
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(key);
   }
 }
 
@@ -62,10 +71,22 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
 
-  register: (name, email, password, role = 'tenant') =>
-    request(role === 'owner' ? '/api/public/register-owner' : '/api/auth/register', {
+  register: (name, email, password) =>
+    request('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
+    }),
+
+  exploreLogin: (email, password) =>
+    request('/api/public/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  exploreRegister: (name, email, password, role = 'tenant') =>
+    request('/api/public/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password, role }),
     }),
 
   getMe: () => request('/api/auth/me'),

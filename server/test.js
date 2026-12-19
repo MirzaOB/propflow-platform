@@ -980,3 +980,51 @@ test('Completed maintenance rating updates analytics and user can change passwor
     body: JSON.stringify({ current_password: 'newpassword123', new_password: 'password123' }),
   });
 });
+
+test('Explore portal users and SaaS users are completely isolated across DB, login, and JWT scope', async () => {
+  const exploreEmail = `explore-iso-${Date.now()}@gmail.com`;
+  const regRes = await fetch(`${baseUrl}/api/public/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Explore Only User',
+      email: exploreEmail,
+      password: 'password123',
+      role: 'tenant',
+    }),
+  });
+  assert.equal(regRes.status, 201);
+  const regData = await regRes.json();
+  createdUserIds.push(regData.user.id);
+  assert.equal(regData.user.portal, 'explore');
+
+  // Explore user cannot log in to SaaS
+  const saasLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: exploreEmail, password: 'password123' }),
+  });
+  assert.equal(saasLoginRes.status, 403);
+
+  // Explore JWT cannot call SaaS workspace APIs
+  const saasApiRes = await fetch(`${baseUrl}/api/units`, {
+    headers: { Authorization: `Bearer ${regData.token}` },
+  });
+  assert.equal(saasApiRes.status, 403);
+
+  // SaaS-only tenant cannot log in to Explore
+  const exploreLoginSaasUser = await fetch(`${baseUrl}/api/public/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'tenant@demo.com', password: 'password123' }),
+  });
+  assert.equal(exploreLoginSaasUser.status, 403);
+
+  // Super Admin can log in to Explore for website management
+  const adminExploreLogin = await fetch(`${baseUrl}/api/public/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@demo.com', password: 'password123' }),
+  });
+  assert.equal(adminExploreLogin.status, 200);
+});

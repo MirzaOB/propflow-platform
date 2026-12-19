@@ -126,6 +126,14 @@ function authMiddleware(req, res, next) {
   if (!payload) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
+  if (
+    payload.scope === 'explore' &&
+    !req.path.startsWith('/api/properties') &&
+    req.path !== '/api/auth/me' &&
+    req.path !== '/api/auth/password'
+  ) {
+    return res.status(403).json({ error: 'Explore portal accounts cannot access SaaS workspace APIs' });
+  }
   req.user = payload;
   next();
 }
@@ -157,6 +165,7 @@ function sanitizeUser(row) {
     name: row.name,
     email: row.email,
     role: row.role,
+    portal: row.portal || 'saas',
     created_at: row.created_at,
   };
 }
@@ -364,14 +373,20 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
     const passwordHash = hashPassword(String(password));
 
     const result = await pool.query(
-      `INSERT INTO users (name, email, password_hash, role)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, name, email, role, created_at`,
+      `INSERT INTO users (name, email, password_hash, role, portal)
+       VALUES ($1, $2, $3, $4, 'saas')
+       RETURNING id, name, email, role, portal, created_at`,
       [String(name).trim(), normalizedEmail, passwordHash, role]
     );
 
     const user = sanitizeUser(result.rows[0]);
-    const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name,
+      scope: 'saas',
+    });
     res.status(201).json({ token, user });
   } catch (err) {
     if (err.code === '23505') {
@@ -382,9 +397,9 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/public/register-owner', authLimiter, async (req, res) => {
+async function handleExploreRegister(req, res, forcedRole = null) {
   try {
-    const { name, email, password } = req.body || {};
+    const { name, email, password, role: bodyRole } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'name, email, and password are required' });
     }
@@ -392,23 +407,72 @@ app.post('/api/public/register-owner', authLimiter, async (req, res) => {
     if (!check.ok) {
       return res.status(400).json({ error: check.error });
     }
+    const role = forcedRole || (bodyRole === 'owner' ? 'owner' : 'tenant');
     const normalizedEmail = check.email;
     const passwordHash = hashPassword(String(password));
     const result = await pool.query(
-      `INSERT INTO users (name, email, password_hash, role)
-       VALUES ($1, $2, $3, 'owner')
-       RETURNING id, name, email, role, created_at`,
-      [String(name).trim(), normalizedEmail, passwordHash]
+      `INSERT INTO users (name, email, password_hash, role, portal)
+       VALUES ($1, $2, $3, $4, 'explore')
+       RETURNING id, name, email, role, portal, created_at`,
+      [String(name).trim(), normalizedEmail, passwordHash, role]
     );
     const user = sanitizeUser(result.rows[0]);
-    const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
-    res.status(201).json({ token, user });
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name,
+      scope: 'explore',
+    });
+    return res.status(201).json({ token, user });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Email already registered' });
     }
-    console.error('Register owner error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('Explore register error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+app.post('/api/public/register', authLimiter, (req, res) => handleExploreRegister(req, res));
+
+app.post('/api/public/register-owner', authLimiter, (req, res) =>
+  handleExploreRegister(req, res, 'owner')
+);
+
+app.post('/api/public/login', authLimiter, async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'email and password are required' });
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const result = await pool.query(
+      `SELECT id, name, email, password_hash, role, portal, created_at
+       FROM users WHERE email = $1 LIMIT 1`,
+      [normalizedEmail]
+    );
+    if (result.rowCount === 0 || !verifyPassword(String(password), result.rows[0].password_hash)) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    const row = result.rows[0];
+    if (row.portal !== 'explore' && row.role !== 'super_admin') {
+      return res.status(403).json({
+        error: 'This is a PropFlow SaaS account. Please sign in at the Property SaaS login page (/).',
+      });
+    }
+    const user = sanitizeUser(row);
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name,
+      scope: 'explore',
+    });
+    return res.json({ token, user });
+  } catch (err) {
+    console.error('Explore login error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -421,7 +485,7 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
 
     const normalizedEmail = String(email).trim().toLowerCase();
     const result = await pool.query(
-      `SELECT id, name, email, password_hash, role, owner_id, created_at
+      `SELECT id, name, email, password_hash, role, portal, owner_id, created_at
        FROM users
        WHERE email = $1
        LIMIT 1`,
@@ -432,13 +496,21 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const user = sanitizeUser(result.rows[0]);
+    const row = result.rows[0];
+    if (row.portal === 'explore') {
+      return res.status(403).json({
+        error: 'This account is registered for the Buy & Rent website (/explore). Please sign in there.',
+      });
+    }
+
+    const user = sanitizeUser(row);
     const token = signToken({
       id: user.id,
       email: user.email,
       role: user.role,
       name: user.name,
-      owner_id: result.rows[0].owner_id || null,
+      owner_id: row.owner_id || null,
+      scope: 'saas',
     });
     res.json({ token, user });
   } catch (err) {

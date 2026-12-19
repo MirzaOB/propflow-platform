@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_URL, api, setToken } from '../../lib/api';
@@ -59,13 +59,7 @@ const ICONS = {
 };
 
 export default function ExplorePropertiesPage() {
-  const router = useRouter();
   const { user, setUser, logout } = useApp();
-
-  function goToSaasLogin() {
-    if (user) logout();
-    router.push('/');
-  }
 
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -182,8 +176,8 @@ export default function ExplorePropertiesPage() {
     try {
       const res =
         authModal === 'register'
-          ? await api.register(authName, authEmail, authPassword, authRole)
-          : await api.login(authEmail, authPassword);
+          ? await api.exploreRegister(authName, authEmail, authPassword, authRole)
+          : await api.exploreLogin(authEmail, authPassword);
       if (res?.token) setToken(res.token);
       setUser(res?.user || res);
       setAuthModal(null);
@@ -405,14 +399,13 @@ export default function ExplorePropertiesPage() {
               </>
             )}
 
-            <button
-              type="button"
-              onClick={goToSaasLogin}
-              className="cursor-pointer hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-teal-800 hover:bg-teal-50 transition duration-200"
+            <Link
+              href="/"
+              className="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-teal-800 hover:bg-teal-50 transition duration-200"
             >
               Property SaaS
               <Icon d={ICONS.arrowRight} className="w-3.5 h-3.5" />
-            </button>
+            </Link>
 
             {user ? (
               <div className="flex items-center gap-2 pl-1">
@@ -1438,13 +1431,9 @@ export default function ExplorePropertiesPage() {
                   </button>
                 </li>
                 <li>
-                  <button
-                    type="button"
-                    onClick={goToSaasLogin}
-                    className="cursor-pointer hover:text-teal-700 transition"
-                  >
+                  <Link href="/" className="hover:text-teal-700 transition">
                     PropFlow Property SaaS Login
-                  </button>
+                  </Link>
                 </li>
               </ul>
             </div>

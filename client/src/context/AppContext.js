@@ -118,7 +118,10 @@ export function AppProvider({ children }) {
     async function initAuth() {
       const token = getToken();
       if (!token) {
-        if (active) setCheckingAuth(false);
+        if (active) {
+          setUser(null);
+          setCheckingAuth(false);
+        }
         return;
       }
       try {
@@ -135,7 +138,7 @@ export function AppProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isPublicExplore]);
 
   const fetchAllRef = useRef(fetchAll);
   useEffect(() => {
