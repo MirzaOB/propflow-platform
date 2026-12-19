@@ -476,6 +476,69 @@ app.post('/api/public/login', authLimiter, async (req, res) => {
   }
 });
 
+app.post('/api/public/google', authLimiter, async (req, res) => {
+  try {
+    const { credential, role: bodyRole } = req.body || {};
+    if (!credential) {
+      return res.status(400).json({ error: 'Google credential token is required' });
+    }
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(String(credential))}`
+    );
+    if (!verifyRes.ok) {
+      return res.status(401).json({ error: 'Invalid Google sign-in token' });
+    }
+    const info = await verifyRes.json();
+    const expectedAud = process.env.GOOGLE_CLIENT_ID;
+    if (expectedAud && info.aud !== expectedAud) {
+      return res.status(401).json({ error: 'Google token audience mismatch' });
+    }
+    if (info.email_verified !== 'true' && info.email_verified !== true) {
+      return res.status(401).json({ error: 'Google email is not verified' });
+    }
+
+    const email = String(info.email || '').trim().toLowerCase();
+    const name = String(info.name || email.split('@')[0] || 'Google User').trim();
+    const existing = await pool.query(
+      `SELECT id, name, email, role, portal, created_at FROM users WHERE email = $1 LIMIT 1`,
+      [email]
+    );
+
+    let row;
+    if (existing.rowCount > 0) {
+      row = existing.rows[0];
+      if (row.portal !== 'explore' && row.role !== 'super_admin') {
+        return res.status(403).json({
+          error: 'This email belongs to a PropFlow SaaS account. Please sign in at /.',
+        });
+      }
+    } else {
+      const role = bodyRole === 'owner' ? 'owner' : 'tenant';
+      const randomPassHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+      const inserted = await pool.query(
+        `INSERT INTO users (name, email, password_hash, role, portal)
+         VALUES ($1, $2, $3, $4, 'explore')
+         RETURNING id, name, email, role, portal, created_at`,
+        [name, email, randomPassHash, role]
+      );
+      row = inserted.rows[0];
+    }
+
+    const user = sanitizeUser(row);
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name,
+      scope: 'explore',
+    });
+    return res.json({ token, user });
+  } catch (err) {
+    console.error('Google One Tap error:', err);
+    return res.status(500).json({ error: 'Google authentication failed' });
+  }
+});
+
 app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};

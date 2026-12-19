@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_URL, api, setToken } from '../../lib/api';
+
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
 function formatMoney(cents) {
   return `$${((Number(cents) || 0) / 100).toLocaleString(undefined, {
@@ -142,6 +144,65 @@ export default function ExplorePropertiesPage() {
   useEffect(() => {
     loadInquiries();
   }, [user?.id]);
+
+  const googleBtnRef = useRef(null);
+  const authRoleRef = useRef(authRole);
+  authRoleRef.current = authRole;
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || user) return;
+    let cancelled = false;
+
+    function initGoogleOneTap() {
+      if (cancelled || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          if (!response?.credential) return;
+          setAuthError('');
+          try {
+            const res = await api.exploreGoogleLogin(response.credential, authRoleRef.current);
+            if (res?.token) setToken(res.token);
+            setUser(res?.user || res);
+            setAuthModal(null);
+          } catch (err) {
+            setAuthModal('login');
+            setAuthError(err.message || 'Google sign-in failed');
+          }
+        },
+      });
+      if (googleBtnRef.current && authModal) {
+        googleBtnRef.current.innerHTML = '';
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: 'outline',
+          size: 'large',
+          width: '100%',
+        });
+      }
+      window.google.accounts.id.prompt();
+    }
+
+    if (window.google?.accounts?.id) {
+      initGoogleOneTap();
+    } else {
+      const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+      const script = existingScript || document.createElement('script');
+      if (!existingScript) {
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', initGoogleOneTap);
+      return () => {
+        cancelled = true;
+        script.removeEventListener('load', initGoogleOneTap);
+      };
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [user, authModal, setUser]);
 
   const isSuperAdmin = user?.role === 'super_admin';
   const isOwner = user?.role === 'owner';
@@ -969,6 +1030,17 @@ export default function ExplorePropertiesPage() {
                 {authBusy ? 'Please wait...' : authModal === 'register' ? 'Create Account' : 'Sign In'}
               </button>
             </form>
+
+            {GOOGLE_CLIENT_ID && (
+              <div className="space-y-2.5 pt-1">
+                <div className="relative flex items-center justify-center text-[11px] text-slate-400">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="px-2.5">or continue with</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <div ref={googleBtnRef} className="flex justify-center min-h-[40px]" />
+              </div>
+            )}
 
             <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
               {authModal === 'register' ? (
