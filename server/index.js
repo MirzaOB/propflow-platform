@@ -917,9 +917,16 @@ app.post('/api/properties/:id/inquire', authMiddleware, rejectSuperAdmin, async 
   }
 });
 
+function getOwnerScopeId(user) {
+  if (!user) return null;
+  if (user.role === 'owner') return Number(user.id);
+  if (user.owner_id) return Number(user.owner_id);
+  return null;
+}
+
 app.get('/api/units', authMiddleware, rejectSuperAdmin, async (req, res) => {
   try {
-    const isOwner = req.user.role === 'owner';
+    const scopeId = getOwnerScopeId(req.user);
     const result = await pool.query(
       `SELECT u.id, u.property_id, p.name AS property_name, u.unit_number, u.floor, u.created_at,
               t.user_id AS tenant_id, usr.name AS tenant_name, t.start_date, t.is_active
@@ -927,9 +934,9 @@ app.get('/api/units', authMiddleware, rejectSuperAdmin, async (req, res) => {
        JOIN properties p ON p.id = u.property_id
        LEFT JOIN tenancies t ON t.unit_id = u.id AND t.is_active = TRUE
        LEFT JOIN users usr ON usr.id = t.user_id
-       ${isOwner ? 'WHERE p.owner_id = $1' : ''}
+       ${scopeId ? 'WHERE p.owner_id = $1' : ''}
        ORDER BY u.id ASC`,
-      isOwner ? [req.user.id] : []
+      scopeId ? [scopeId] : []
     );
     res.json(result.rows);
   } catch (err) {
@@ -1176,7 +1183,13 @@ async function getMaintenanceById(requestId) {
 
 app.get('/api/maintenance', authMiddleware, rejectSuperAdmin, async (req, res) => {
   try {
-    const isOwner = req.user.role === 'owner';
+    const scopeId = getOwnerScopeId(req.user);
+    const whereClause = scopeId
+      ? 'WHERE p.owner_id = $1'
+      : req.user.role === 'tenant'
+      ? 'WHERE m.tenant_id = $1'
+      : '';
+    const params = scopeId ? [scopeId] : req.user.role === 'tenant' ? [req.user.id] : [];
     const result = await pool.query(
       `SELECT m.request_id, m.property_id, p.name AS property_name,
               m.unit_id, un.unit_number,
@@ -1190,9 +1203,9 @@ app.get('/api/maintenance', authMiddleware, rejectSuperAdmin, async (req, res) =
        JOIN users u ON u.id = m.tenant_id
        LEFT JOIN maintenance_assignments ma ON ma.request_id = m.request_id
        LEFT JOIN users su ON su.id = ma.staff_id
-       ${isOwner ? 'WHERE p.owner_id = $1' : ''}
+       ${whereClause}
        ORDER BY m.created_date DESC, m.request_id DESC`,
-      isOwner ? [req.user.id] : []
+      params
     );
     res.json(result.rows);
   } catch (err) {
@@ -1316,6 +1329,13 @@ app.post('/api/maintenance/:id/assign', authMiddleware, async (req, res) => {
     }
     if (req.user.role === 'owner' && Number(reqRes.rows[0].owner_id) !== Number(req.user.id)) {
       return res.status(403).json({ error: 'Not authorized for this maintenance request' });
+    }
+    if (
+      reqRes.rows[0].owner_id &&
+      staffRes.rows[0].owner_id &&
+      Number(staffRes.rows[0].owner_id) !== Number(reqRes.rows[0].owner_id)
+    ) {
+      return res.status(403).json({ error: 'Staff member belongs to a different property owner' });
     }
 
     await pool.query(
@@ -1441,13 +1461,16 @@ app.post('/api/maintenance/:id/rating', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/amenities', authMiddleware, rejectSuperAdmin, async (_req, res) => {
+app.get('/api/amenities', authMiddleware, rejectSuperAdmin, async (req, res) => {
   try {
+    const scopeId = getOwnerScopeId(req.user);
     const amenitiesRes = await pool.query(
       `SELECT a.id, a.property_id, p.name AS property_name, a.amenity_name, a.availability_status
        FROM amenities a
        JOIN properties p ON p.id = a.property_id
-       ORDER BY a.id ASC`
+       ${scopeId ? 'WHERE p.owner_id = $1' : ''}
+       ORDER BY a.id ASC`,
+      scopeId ? [scopeId] : []
     );
 
     const bookingsRes = await pool.query(
@@ -1458,10 +1481,13 @@ app.get('/api/amenities', authMiddleware, rejectSuperAdmin, async (_req, res) =>
               b.status, b.created_at,
               cio.checked_in_at, cio.checked_out_at
        FROM amenity_bookings b
+       JOIN properties p ON p.id = b.property_id
        JOIN users u ON u.id = b.user_id
        LEFT JOIN check_in_out cio ON cio.booking_id = b.id
        WHERE b.booking_date >= CURRENT_DATE AND b.status != 'Cancelled'
-       ORDER BY b.booking_date ASC, b.check_in_time ASC, b.id ASC`
+         ${scopeId ? 'AND p.owner_id = $1' : ''}
+       ORDER BY b.booking_date ASC, b.check_in_time ASC, b.id ASC`,
+      scopeId ? [scopeId] : []
     );
 
     const bookingsByAmenity = new Map();
@@ -1772,12 +1798,12 @@ app.patch('/api/bookings/:id/cancel', authMiddleware, async (req, res) => {
 
 app.get('/api/dashboard', authMiddleware, rejectSuperAdmin, async (req, res) => {
   try {
-    const isOwner = req.user.role === 'owner';
-    const ownerJoin = isOwner ? 'JOIN properties p ON p.id = m.property_id WHERE p.owner_id = $1' : '';
-    const ownerAvgWhere = isOwner
+    const scopeId = getOwnerScopeId(req.user);
+    const ownerJoin = scopeId ? 'JOIN properties p ON p.id = m.property_id WHERE p.owner_id = $1' : '';
+    const ownerAvgWhere = scopeId
       ? `JOIN properties p ON p.id = m.property_id WHERE p.owner_id = $1 AND m.status = 'Completed' AND m.resolution_date IS NOT NULL`
       : `WHERE m.status = 'Completed' AND m.resolution_date IS NOT NULL`;
-    const ownerParams = isOwner ? [req.user.id] : [];
+    const ownerParams = scopeId ? [scopeId] : [];
 
     const maintRes = await pool.query(
       `SELECT m.status, COUNT(*)::int AS count
@@ -1807,7 +1833,7 @@ app.get('/api/dashboard', authMiddleware, rejectSuperAdmin, async (req, res) => 
          COUNT(*) FILTER (WHERE b.status IN ('Booked', 'Checked In') AND b.booking_date >= CURRENT_DATE)::int AS active_bookings,
          COUNT(*) FILTER (WHERE b.status = 'Checked In' AND b.booking_date >= CURRENT_DATE)::int AS checked_in_bookings
        FROM amenity_bookings b
-       ${isOwner ? 'JOIN properties p ON p.id = b.property_id WHERE p.owner_id = $1' : ''}`,
+       ${scopeId ? 'JOIN properties p ON p.id = b.property_id WHERE p.owner_id = $1' : ''}`,
       ownerParams
     );
 
@@ -2268,8 +2294,8 @@ app.get('/api/analytics', authMiddleware, async (req, res) => {
     if (!['owner', 'staff'].includes(req.user.role)) {
       return res.status(403).json({ error: 'Owner or staff role required' });
     }
-    const isOwner = req.user.role === 'owner';
-    const ownerParams = isOwner ? [req.user.id] : [];
+    const scopeId = getOwnerScopeId(req.user);
+    const ownerParams = scopeId ? [scopeId] : [];
 
     const [slaRes, amenityRes, revenueRes] = await Promise.all([
       pool.query(
@@ -2288,7 +2314,7 @@ app.get('/api/analytics', authMiddleware, async (req, res) => {
            ROUND(AVG(m.satisfaction_rating)::numeric, 2)::float AS avg_rating,
            COUNT(m.satisfaction_rating)::int AS rated_count
          FROM maintenance_requests m
-         ${isOwner ? 'JOIN properties p ON p.id = m.property_id WHERE p.owner_id = $1' : ''}`,
+         ${scopeId ? 'JOIN properties p ON p.id = m.property_id WHERE p.owner_id = $1' : ''}`,
         ownerParams
       ),
       pool.query(
@@ -2296,9 +2322,9 @@ app.get('/api/analytics', authMiddleware, async (req, res) => {
                 COUNT(b.id) FILTER (WHERE b.status != 'Cancelled')::int AS total_bookings,
                 COUNT(b.id) FILTER (WHERE b.status IN ('Checked In', 'Checked Out'))::int AS checked_in_count
          FROM amenities a
-         ${isOwner ? 'JOIN properties p ON p.id = a.property_id' : ''}
+         ${scopeId ? 'JOIN properties p ON p.id = a.property_id' : ''}
          LEFT JOIN amenity_bookings b ON b.amenity_id = a.id
-         ${isOwner ? 'WHERE p.owner_id = $1' : ''}
+         ${scopeId ? 'WHERE p.owner_id = $1' : ''}
          GROUP BY a.id, a.amenity_name
          ORDER BY a.id ASC`,
         ownerParams
@@ -2308,7 +2334,7 @@ app.get('/api/analytics', authMiddleware, async (req, res) => {
            COALESCE(SUM(ri.amount_cents) FILTER (WHERE ri.status = 'Paid'), 0)::int AS collected_cents,
            COALESCE(SUM(ri.amount_cents) FILTER (WHERE ri.status != 'Paid'), 0)::int AS pending_cents
          FROM rent_invoices ri
-         ${isOwner ? 'JOIN units un ON un.id = ri.unit_id JOIN properties p ON p.id = un.property_id WHERE p.owner_id = $1' : ''}`,
+         ${scopeId ? 'JOIN units un ON un.id = ri.unit_id JOIN properties p ON p.id = un.property_id WHERE p.owner_id = $1' : ''}`,
         ownerParams
       ),
     ]);
