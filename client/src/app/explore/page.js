@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_URL, api, setToken } from '../../lib/api';
@@ -59,7 +59,13 @@ const ICONS = {
 };
 
 export default function ExplorePropertiesPage() {
+  const router = useRouter();
   const { user, setUser, logout } = useApp();
+
+  function goToSaasLogin() {
+    if (user) logout();
+    router.push('/');
+  }
 
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -399,13 +405,14 @@ export default function ExplorePropertiesPage() {
               </>
             )}
 
-            <Link
-              href="/"
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-teal-800 hover:bg-teal-50 transition duration-200"
+            <button
+              type="button"
+              onClick={goToSaasLogin}
+              className="cursor-pointer hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-teal-800 hover:bg-teal-50 transition duration-200"
             >
               Property SaaS
               <Icon d={ICONS.arrowRight} className="w-3.5 h-3.5" />
-            </Link>
+            </button>
 
             {user ? (
               <div className="flex items-center gap-2 pl-1">
@@ -1431,9 +1438,13 @@ export default function ExplorePropertiesPage() {
                   </button>
                 </li>
                 <li>
-                  <Link href="/" className="hover:text-teal-700 transition">
+                  <button
+                    type="button"
+                    onClick={goToSaasLogin}
+                    className="cursor-pointer hover:text-teal-700 transition"
+                  >
                     PropFlow Property SaaS Login
-                  </Link>
+                  </button>
                 </li>
               </ul>
             </div>
