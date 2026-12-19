@@ -176,7 +176,9 @@ export default function ExplorePropertiesPage() {
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           theme: 'outline',
           size: 'large',
-          width: '100%',
+          shape: 'rectangular',
+          text: authModal === 'register' ? 'signup_with' : 'signin_with',
+          width: 360,
         });
       }
       window.google.accounts.id.prompt();
@@ -922,69 +924,122 @@ export default function ExplorePropertiesPage() {
 
       {/* Sign In & Sign Up Modal */}
       {authModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  {authModal === 'register'
-                    ? 'Create Buy & Rent Account'
-                    : 'Sign In to PropFlow Homes'}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {authModal === 'register'
-                    ? 'Register as a Customer to rent/buy, or as a Property Owner to list properties.'
-                    : 'Sign in as Customer, Property Owner, or Super Admin.'}
-                </p>
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-teal-100 max-w-md w-full overflow-hidden shadow-2xl">
+            <div className="bg-gradient-to-r from-[#F0FDFA] via-white to-sky-50/70 px-6 pt-5 pb-4 border-b border-slate-100 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-teal-700 to-teal-500 text-white flex items-center justify-center font-bold text-xs shadow-sm">
+                    PF
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 leading-tight">
+                      {authModal === 'register' ? 'Join PropFlow Homes' : 'Welcome back'}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {authModal === 'register'
+                        ? 'Create a Customer or Property Owner account'
+                        : 'Sign in to rent, buy, or manage listings'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAuthModal(null)}
+                  aria-label="Close modal"
+                  className="cursor-pointer p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  <Icon d={ICONS.close} className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setAuthModal(null)}
-                aria-label="Close modal"
-                className="cursor-pointer p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              >
-                <Icon d={ICONS.close} className="w-4 h-4" />
-              </button>
+
+              <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100/90 border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError('');
+                    setAuthModal('login');
+                  }}
+                  className={`cursor-pointer py-1.5 rounded-lg text-xs font-semibold transition ${
+                    authModal === 'login'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError('');
+                    setAuthModal('register');
+                  }}
+                  className={`cursor-pointer py-1.5 rounded-lg text-xs font-semibold transition ${
+                    authModal === 'register'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
             </div>
 
-            {authError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
-                {authError}
-              </div>
-            )}
+            <div className="p-6 space-y-4">
+              {authError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+                  {authError}
+                </div>
+              )}
 
-            <form onSubmit={handlePortalAuth} className="space-y-3">
               {authModal === 'register' && (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Account Type
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAuthRole('tenant')}
-                        className={`cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold border transition ${
-                          authRole === 'tenant'
-                            ? 'bg-teal-700 text-white border-teal-700'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        Customer (Buy/Rent)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAuthRole('owner')}
-                        className={`cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold border transition ${
-                          authRole === 'owner'
-                            ? 'bg-teal-700 text-white border-teal-700'
-                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        Property Owner
-                      </button>
-                    </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    I am signing up as a
+                  </label>
+                  <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+                    <button
+                      type="button"
+                      onClick={() => setAuthRole('tenant')}
+                      className={`cursor-pointer py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                        authRole === 'tenant'
+                          ? 'bg-teal-700 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Customer (Buy/Rent)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthRole('owner')}
+                      className={`cursor-pointer py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                        authRole === 'owner'
+                          ? 'bg-teal-700 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Property Owner
+                    </button>
                   </div>
+                </div>
+              )}
+
+              {GOOGLE_CLIENT_ID && (
+                <div className="space-y-3">
+                  <div
+                    ref={googleBtnRef}
+                    className="flex justify-center min-h-[42px] rounded-xl overflow-hidden"
+                  />
+                  <div className="relative flex items-center justify-center text-[11px] font-medium text-slate-400">
+                    <span className="h-px flex-1 bg-slate-200" />
+                    <span className="px-3">or continue with email</span>
+                    <span className="h-px flex-1 bg-slate-200" />
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handlePortalAuth} className="space-y-3">
+                {authModal === 'register' && (
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Full Name
@@ -995,83 +1050,44 @@ export default function ExplorePropertiesPage() {
                       value={authName}
                       onChange={(e) => setAuthName(e.target.value)}
                       placeholder="Alex Johnson"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 transition"
                     />
                   </div>
-                </>
-              )}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="cursor-pointer w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold disabled:opacity-50 transition"
-              >
-                {authBusy ? 'Please wait...' : authModal === 'register' ? 'Create Account' : 'Sign In'}
-              </button>
-            </form>
-
-            {GOOGLE_CLIENT_ID && (
-              <div className="space-y-2.5 pt-1">
-                <div className="relative flex items-center justify-center text-[11px] text-slate-400">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span className="px-2.5">or continue with</span>
-                  <span className="h-px flex-1 bg-slate-200" />
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="you@gmail.com"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 transition"
+                  />
                 </div>
-                <div ref={googleBtnRef} className="flex justify-center min-h-[40px]" />
-              </div>
-            )}
-
-            <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
-              {authModal === 'register' ? (
-                <>
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthError('');
-                      setAuthModal('login');
-                    }}
-                    className="cursor-pointer text-teal-700 font-semibold hover:underline"
-                  >
-                    Sign In
-                  </button>
-                </>
-              ) : (
-                <>
-                  New here?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthError('');
-                      setAuthModal('register');
-                    }}
-                    className="cursor-pointer text-teal-700 font-semibold hover:underline"
-                  >
-                    Create Account
-                  </button>
-                </>
-              )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 transition"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="cursor-pointer w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm disabled:opacity-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  {authBusy
+                    ? 'Please wait...'
+                    : authModal === 'register'
+                    ? 'Create Account'
+                    : 'Sign In'}
+                </button>
+              </form>
             </div>
           </div>
         </div>
