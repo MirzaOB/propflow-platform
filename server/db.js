@@ -464,6 +464,137 @@ async function seedDatabase() {
       );
     }
   }
+
+  // Multi-owner portfolio seed (idempotent for fresh local or cloud DBs)
+  const multiOwners = [
+    {
+      name: 'Elena Vance',
+      email: 'elena.owner@demo.com',
+      phone: '+1 (555) 310-4421',
+      props: [
+        { name: 'Cedar Park Residences', address: '215 Cedar Park Rd, Austin, TX', type: 'Rent & Buy', rent: 195000, sale: 43500000, bed: 2, bath: 2, sqft: 1340, img: '/properties/sunset.svg', desc: 'Sun-drenched corner residences near Cedar Park trails with private balconies and smart thermostats.' },
+        { name: 'Barton Creek Townhomes', address: '504 Barton Creek Dr, Austin, TX', type: 'Buy', rent: 0, sale: 61500000, bed: 3, bath: 3, sqft: 2120, img: '/properties/oakridge.svg', desc: 'Contemporary 3-story townhomes with rooftop terrace, two-car garage, and greenbelt views.' },
+      ],
+      primaryProp: 'Cedar Park Residences',
+      amenity: 'Cedar Park Clubhouse',
+      units: [
+        { number: '201', floor: 2, tenant: { name: 'Maya Lin', email: 'maya.tenant@demo.com' } },
+        { number: '202', floor: 2, tenant: { name: 'Liam Carter', email: 'liam.tenant@demo.com' } },
+      ],
+      staff: [
+        { name: 'Carlos Gomez', email: 'carlos.elena.staff@demo.com', upi: 'carlos@okaxis' },
+        { name: 'Nadia Ali', email: 'nadia.elena.staff@demo.com', upi: 'nadia@okaxis' },
+      ],
+    },
+    {
+      name: 'Marcus Sterling',
+      email: 'marcus.owner@demo.com',
+      phone: '+1 (555) 489-7710',
+      props: [
+        { name: 'Emerald Bay Suites', address: '780 Pike St, Seattle, WA', type: 'Rent', rent: 265000, sale: null, bed: 2, bath: 2, sqft: 1410, img: '/properties/harbor.svg', desc: 'Downtown Seattle high-rise suites with concierge, sky lounge, and panoramic Puget Sound views.' },
+      ],
+      primaryProp: 'Emerald Bay Suites',
+      amenity: 'Emerald Sky Lounge',
+      units: [
+        { number: '401', floor: 4, tenant: { name: 'Noah Bennett', email: 'noah.tenant@demo.com' } },
+        { number: '402', floor: 4, tenant: { name: 'Ava Martinez', email: 'ava.tenant@demo.com' } },
+      ],
+      staff: [
+        { name: 'Liam OConnor', email: 'liam.marcus.staff@demo.com', upi: 'liam@okhdfc' },
+        { name: 'Chloe Kim', email: 'chloe.marcus.staff@demo.com', upi: 'chloe@okicici' },
+      ],
+    },
+    {
+      name: 'Priya Kapoor',
+      email: 'priya.owner@demo.com',
+      phone: '+1 (555) 622-9034',
+      props: [
+        { name: 'Highland Terrace Homes', address: '1420 Highland Ave, Denver, CO', type: 'Rent & Buy', rent: 230000, sale: 49500000, bed: 3, bath: 2, sqft: 1780, img: '/properties/oakridge.svg', desc: 'Brick-and-timber craftsman homes in LoHi with chef kitchen, fenced yard, and mountain views.' },
+      ],
+      primaryProp: 'Highland Terrace Homes',
+      amenity: 'Highland Garden Patio',
+      units: [
+        { number: '501', floor: 1, tenant: { name: 'Zara Khan', email: 'zara.tenant@demo.com' } },
+      ],
+      staff: [
+        { name: 'Rohan Mehta', email: 'rohan.priya.staff@demo.com', upi: 'rohan@oksbi' },
+      ],
+    },
+  ];
+
+  for (const o of multiOwners) {
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'owner') ON CONFLICT (email) DO NOTHING`,
+      [o.name, o.email, passwordHash]
+    );
+    const oRes = await pool.query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [o.email]);
+    const oId = oRes.rows[0].id;
+
+    for (const p of o.props) {
+      const pExists = await pool.query(`SELECT id FROM properties WHERE name = $1 LIMIT 1`, [p.name]);
+      if (pExists.rowCount === 0) {
+        await pool.query(
+          `INSERT INTO properties (name, address, owner_id, listing_type, monthly_rent_cents, sale_price_cents, bedrooms, bathrooms, area_sqft, image_url, description, owner_phone)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+          [p.name, p.address, oId, p.type, p.rent, p.sale, p.bed, p.bath, p.sqft, p.img, p.desc, o.phone]
+        );
+      }
+    }
+
+    const primRes = await pool.query(`SELECT id FROM properties WHERE name = $1 LIMIT 1`, [o.primaryProp]);
+    const primId = primRes.rows[0]?.id;
+    if (!primId) continue;
+
+    for (const st of o.staff) {
+      await pool.query(
+        `INSERT INTO users (name, email, password_hash, role, owner_id, upi_id)
+         VALUES ($1, $2, $3, 'staff', $4, $5)
+         ON CONFLICT (email) DO UPDATE SET owner_id = EXCLUDED.owner_id`,
+        [st.name, st.email, passwordHash, oId, st.upi]
+      );
+    }
+
+    for (const u of o.units) {
+      await pool.query(
+        `INSERT INTO users (name, email, password_hash, role, owner_id)
+         VALUES ($1, $2, $3, 'tenant', $4)
+         ON CONFLICT (email) DO UPDATE SET owner_id = EXCLUDED.owner_id`,
+        [u.tenant.name, u.tenant.email, passwordHash, oId]
+      );
+      const tRes = await pool.query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [u.tenant.email]);
+      const tId = tRes.rows[0].id;
+      await pool.query(
+        `INSERT INTO units (property_id, unit_number, floor) VALUES ($1, $2, $3) ON CONFLICT (property_id, unit_number) DO NOTHING`,
+        [primId, u.number, u.floor]
+      );
+      const uRes = await pool.query(`SELECT id FROM units WHERE property_id = $1 AND unit_number = $2 LIMIT 1`, [primId, u.number]);
+      const uId = uRes.rows[0].id;
+      const activeT = await pool.query(`SELECT id FROM tenancies WHERE unit_id = $1 AND is_active = TRUE LIMIT 1`, [uId]);
+      if (activeT.rowCount === 0) {
+        await pool.query(`INSERT INTO tenancies (unit_id, user_id, is_active) VALUES ($1, $2, TRUE)`, [uId, tId]);
+      }
+    }
+
+    const amExists = await pool.query(`SELECT id FROM amenities WHERE property_id = $1 AND amenity_name = $2 LIMIT 1`, [primId, o.amenity]);
+    if (amExists.rowCount === 0) {
+      await pool.query(`INSERT INTO amenities (property_id, amenity_name, availability_status) VALUES ($1, $2, 'Available')`, [primId, o.amenity]);
+    }
+  }
+
+  // Sample maintenance requests (only if table is empty) for realistic SLA & rating KPIs
+  const maintAny = await pool.query(`SELECT 1 FROM maintenance_requests LIMIT 1`);
+  if (maintAny.rowCount === 0 && tenantRes.rowCount > 0 && unit101Res.rowCount > 0) {
+    const tId = tenantRes.rows[0].id;
+    const uId = unit101Res.rows[0].id;
+    await pool.query(
+      `INSERT INTO maintenance_requests (property_id, unit_id, tenant_id, issue_description, status, created_date, resolution_date, satisfaction_rating, satisfaction_feedback)
+       VALUES
+         ($1, $2, $3, 'Kitchen faucet leak repaired', 'Completed', NOW() - INTERVAL '18 hours', NOW() - INTERVAL '6 hours', 5, 'Very quick turnaround!'),
+         ($1, $2, $3, 'AC filter replacement & cooling check', 'In Progress', NOW() - INTERVAL '4 hours', NULL, NULL, NULL),
+         ($1, $2, $3, 'Balcony door latch adjustment', 'Pending', NOW() - INTERVAL '1 hour', NULL, NULL, NULL)`,
+      [propertyId, uId, tId]
+    );
+  }
 }
 
 async function initDb() {
