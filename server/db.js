@@ -7,8 +7,14 @@ function getDatabaseUrl() {
   return process.env.DATABASE_URL || DEFAULT_DATABASE_URL;
 }
 
+const dbUrl = getDatabaseUrl();
+const needsSsl =
+  dbUrl.includes('sslmode=require') ||
+  (!dbUrl.includes('localhost') && !dbUrl.includes('127.0.0.1'));
+
 const pool = new Pool({
-  connectionString: getDatabaseUrl(),
+  connectionString: dbUrl,
+  ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,

@@ -12,6 +12,7 @@ const { pool, initDb, hashPassword, verifyPassword } = require('./db');
 const { addClient, broadcast } = require('./sse');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 5000;
 
 // Production: require JWT_SECRET; development: safe fallback only
@@ -23,10 +24,11 @@ if (process.env.NODE_ENV === 'production') {
 }
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
+const ALLOWED_ORIGINS = CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean);
 
 app.use(
   cors({
-    origin: CLIENT_URL,
+    origin: ALLOWED_ORIGINS.length <= 1 ? ALLOWED_ORIGINS[0] || CLIENT_URL : ALLOWED_ORIGINS,
     credentials: true,
   })
 );
