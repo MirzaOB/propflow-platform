@@ -318,6 +318,18 @@ export default function AppShell({ children }) {
               </div>
               )}
 
+              {role === 'super_admin' && (
+                <Link
+                  href="/explore"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0369A1] px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                >
+                  <span>Buy &amp; Rent Website</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="w-3.5 h-3.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M7 7h10v10" />
+                  </svg>
+                </Link>
+              )}
+
               <div className="hidden md:flex items-center gap-2">
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium border capitalize ${roleBadge}`}>
                   {role}
