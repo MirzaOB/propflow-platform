@@ -10,9 +10,11 @@ let gsiInitialized = false;
 let gsiCallbackRef = null;
 
 function formatMoney(cents) {
-  return `$${((Number(cents) || 0) / 100).toLocaleString(undefined, {
-    maximumFractionDigits: 0,
-  })}`;
+  const inr = (Number(cents) || 0) / 100;
+  if (inr >= 10000000) {
+    return `₹${(inr / 10000000).toFixed(2)} Cr`;
+  }
+  return `₹${inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
 function resolveImg(url) {
@@ -1329,7 +1331,7 @@ export default function ExplorePropertiesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Monthly Rent ($)
+                    Monthly Rent (₹)
                   </label>
                   <input
                     type="number"
@@ -1341,7 +1343,7 @@ export default function ExplorePropertiesPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Sale Price ($)
+                    Sale Price (₹)
                   </label>
                   <input
                     type="number"
