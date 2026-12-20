@@ -6,6 +6,8 @@ import { useApp } from '../../context/AppContext';
 import { API_URL, api, setToken } from '../../lib/api';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
+let gsiInitialized = false;
+let gsiCallbackRef = null;
 
 function formatMoney(cents) {
   return `$${((Number(cents) || 0) / 100).toLocaleString(undefined, {
@@ -146,46 +148,58 @@ export default function ExplorePropertiesPage() {
   }, [user?.id]);
 
   const googleBtnRef = useRef(null);
+  const promptedRef = useRef(false);
+  const [gsiReady, setGsiReady] = useState(false);
   const authRoleRef = useRef(authRole);
   authRoleRef.current = authRole;
 
+  gsiCallbackRef = async (response) => {
+    if (!response?.credential) return;
+    setAuthError('');
+    try {
+      const res = await api.exploreGoogleLogin(response.credential, authRoleRef.current);
+      if (res?.token) setToken(res.token);
+      setUser(res?.user || res);
+      setAuthModal(null);
+    } catch (err) {
+      setAuthModal('login');
+      setAuthError(err.message || 'Google sign-in failed');
+    }
+  };
+
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || user) return;
+    if (!GOOGLE_CLIENT_ID) return;
+    if (user) {
+      promptedRef.current = false;
+      try {
+        window.google?.accounts?.id?.cancel();
+      } catch {}
+      return;
+    }
+
     let cancelled = false;
 
-    function initGoogleOneTap() {
+    function setupGsi() {
       if (cancelled || !window.google?.accounts?.id) return;
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: async (response) => {
-          if (!response?.credential) return;
-          setAuthError('');
-          try {
-            const res = await api.exploreGoogleLogin(response.credential, authRoleRef.current);
-            if (res?.token) setToken(res.token);
-            setUser(res?.user || res);
-            setAuthModal(null);
-          } catch (err) {
-            setAuthModal('login');
-            setAuthError(err.message || 'Google sign-in failed');
-          }
-        },
-      });
-      if (googleBtnRef.current && authModal) {
-        googleBtnRef.current.innerHTML = '';
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: 'outline',
-          size: 'large',
-          shape: 'rectangular',
-          text: authModal === 'register' ? 'signup_with' : 'signin_with',
-          width: 360,
+      if (!gsiInitialized) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          use_fedcm_for_prompt: true,
+          callback: (resp) => gsiCallbackRef?.(resp),
         });
+        gsiInitialized = true;
       }
-      window.google.accounts.id.prompt();
+      setGsiReady(true);
+      if (!promptedRef.current) {
+        promptedRef.current = true;
+        try {
+          window.google.accounts.id.prompt();
+        } catch {}
+      }
     }
 
     if (window.google?.accounts?.id) {
-      initGoogleOneTap();
+      setupGsi();
     } else {
       const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
       const script = existingScript || document.createElement('script');
@@ -195,16 +209,30 @@ export default function ExplorePropertiesPage() {
         script.defer = true;
         document.head.appendChild(script);
       }
-      script.addEventListener('load', initGoogleOneTap);
+      script.addEventListener('load', setupGsi);
       return () => {
         cancelled = true;
-        script.removeEventListener('load', initGoogleOneTap);
+        script.removeEventListener('load', setupGsi);
       };
     }
+
     return () => {
       cancelled = true;
     };
-  }, [user, authModal, setUser]);
+  }, [user]);
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || !gsiReady || !authModal || !googleBtnRef.current) return;
+    if (!window.google?.accounts?.id) return;
+    googleBtnRef.current.innerHTML = '';
+    window.google.accounts.id.renderButton(googleBtnRef.current, {
+      theme: 'outline',
+      size: 'large',
+      shape: 'rectangular',
+      text: authModal === 'register' ? 'signup_with' : 'signin_with',
+      width: 360,
+    });
+  }, [authModal, gsiReady]);
 
   const isSuperAdmin = user?.role === 'super_admin';
   const isOwner = user?.role === 'owner';
