@@ -95,6 +95,5 @@ Neon PostgreSQL (propflow)
 ## 6. Repository Documentation Map
 
 - [README.md](README.md) — Setup, demo credentials, and usage guide for both web portals
-- [DEMO_WALKTHROUGH_SCRIPT.md](DEMO_WALKTHROUGH_SCRIPT.md) — 6-scene live presentation & video walkthrough script
 - [PROPFLOW_COMPLETE_PROJECT_DOCUMENTATION.md](PROPFLOW_COMPLETE_PROJECT_DOCUMENTATION.md) — Deep technical architecture, API, and schema reference
 - [render.yaml](render.yaml) — Render Blueprint configuration for the Express + SSE backend
