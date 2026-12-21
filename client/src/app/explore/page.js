@@ -71,6 +71,7 @@ export default function ExplorePropertiesPage() {
   const [loading, setLoading] = useState(true);
   const [inquiries, setInquiries] = useState([]);
   const [filter, setFilter] = useState('All');
+  const [cityFilter, setCityFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('browse'); // 'browse' | 'manage'
 
@@ -240,9 +241,25 @@ export default function ExplorePropertiesPage() {
   const isOwner = user?.role === 'owner';
   const canListProperty = isOwner || isSuperAdmin;
 
+  function extractCity(address) {
+    const parts = String(address || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parts.length >= 2 ? parts[parts.length - 2] : parts[0] || '';
+  }
+
+  const cityScopedBase = isOwner
+    ? listings.filter((p) => Number(p.owner_id) === Number(user?.id))
+    : listings;
+  const availableCities = Array.from(
+    new Set(cityScopedBase.map((p) => extractCity(p.address)).filter(Boolean))
+  ).sort();
+
   const query = search.trim().toLowerCase();
   const visible = listings.filter((p) => {
     if (isOwner && Number(p.owner_id) !== Number(user?.id)) return false;
+    if (cityFilter !== 'All' && extractCity(p.address) !== cityFilter) return false;
     const type = p.listing_type || 'Rent';
     const matchesType =
       filter === 'All' ||
@@ -575,7 +592,20 @@ export default function ExplorePropertiesPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                <select
+                  aria-label="Filter by city"
+                  value={cityFilter}
+                  onChange={(e) => setCityFilter(e.target.value)}
+                  className="cursor-pointer px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  <option value="All">All Cities ({availableCities.length})</option>
+                  {availableCities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
                 <div className="inline-flex p-1 rounded-xl bg-slate-100/90 border border-slate-200/60">
                   {['All', 'Rent', 'Buy'].map((tab) => (
                     <button
@@ -597,6 +627,25 @@ export default function ExplorePropertiesPage() {
                 </span>
               </div>
             </div>
+
+            {availableCities.length > 1 && (
+              <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
+                {['All', ...availableCities].map((city) => (
+                  <button
+                    key={city}
+                    type="button"
+                    onClick={() => setCityFilter(city)}
+                    className={`cursor-pointer shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${
+                      cityFilter === city
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-white/80 text-slate-600 border-teal-100 hover:border-teal-300 hover:text-teal-800'
+                    }`}
+                  >
+                    {city === 'All' ? 'All Cities' : city}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
