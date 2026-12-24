@@ -19,7 +19,7 @@ PropFlow is a full-stack, responsive property operations SaaS and public Buy & R
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | Next.js 15 (App Router), React 19, Tailwind CSS 3.4 (Teal & Slate theme), Inline SVG Icons, React Context (`AppContext`), `EventSource` (SSE), Google Identity Services (One Tap) |
+| **Frontend** | Next.js 15 (App Router), React 19, Tailwind CSS 3.4 (Teal & Slate theme), Inline SVG Icons, React Context (`AppContext`), `EventSource` (SSE) |
 | **Backend** | Node.js, Express 4, `pg` connection pool, `sharp` (automatic WebP pipeline), `express-rate-limit`, Node `crypto` (`scrypt` + HMAC-SHA256 JWT), Server-Sent Events |
 | **Database** | PostgreSQL 18 (Neon) with 14 relational tables and 16+ B-tree, composite, and partial indexes (`server/db.js`) |
 | **Hosting & CI** | Vercel (`client/`), Render (`server/` via `render.yaml`), Neon (`propflow`), GitHub (`main` auto-deploy) |
@@ -37,7 +37,7 @@ Client (Next.js 15 App Router on Vercel)
           │
           ▼ HTTPS + CORS
 Backend API (Express 4 on Render)
-  ├── /api/auth/* & /api/public/* (scrypt + JWT + Email MX/Allowlist + Google One Tap)
+  ├── /api/auth/* & /api/public/* (scrypt + JWT + Email MX/Allowlist)
   ├── /api/properties & /api/property-images/:id (Owner CRUD + Sharp WebP -> BYTEA)
   ├── /api/units, /api/tenancies, /api/tenants, /api/staff (Owner-isolated CRUD)
   ├── /api/maintenance & /api/uploads (Lifecycle, staff assignment, 1-5★ rating)
@@ -63,10 +63,9 @@ Neon PostgreSQL (propflow)
 
 ## 4. Implemented Features & Security Controls
 
-### A. Portal Isolation, Email Validation & Google One Tap
+### A. Portal Isolation, Email Validation & JWT Auth
 - **Strict SaaS vs. Explore Isolation:** Users are tagged with `portal` (`'saas'` or `'explore'`) in PostgreSQL, receive scoped JWTs (`scope: 'saas'` vs `scope: 'explore'`), and use separate `localStorage` keys (`prop_platform_token` vs `prop_explore_token`). Explore accounts are blocked (`403`) from SaaS workspace APIs, and SaaS tenant/staff/owner accounts are blocked from `/explore` login (`super_admin` retains moderation access on both).
 - **Popular & Business Email Verification (`server/index.js`):** Public registration allows popular mail providers (`gmail.com`, `outlook.com`, `yahoo.com`, `icloud.com`, `proton.me`, etc.) and verified business domains passing live DNS `MX` record lookups, rejecting disposable/fake domains with `400`.
-- **Google One Tap Sign-In (`/explore`):** Integrated Google Identity Services (`POST /api/public/google`) verifying ID tokens via Google's `tokeninfo` endpoint with `GOOGLE_CLIENT_ID` audience enforcement.
 - **Rate Limiting & Password Security:** Passwords hashed with salted `crypto.scryptSync`; auth routes protected by `express-rate-limit` (`authLimiter`); `authMiddleware` + cross-owner IDOR checks enforce `owner_id` boundaries across every mutation endpoint.
 
 ### B. Conflict-Free Amenity Bookings & Sandbox Payment Gateways

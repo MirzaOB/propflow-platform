@@ -1,13 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_URL, api, setToken } from '../../lib/api';
-
-const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-let gsiInitialized = false;
-let gsiCallbackRef = null;
 
 function formatMoney(cents) {
   const inr = (Number(cents) || 0) / 100;
@@ -149,93 +145,6 @@ export default function ExplorePropertiesPage() {
   useEffect(() => {
     loadInquiries();
   }, [user?.id]);
-
-  const googleBtnRef = useRef(null);
-  const promptedRef = useRef(false);
-  const [gsiReady, setGsiReady] = useState(false);
-  const authRoleRef = useRef(authRole);
-  authRoleRef.current = authRole;
-
-  gsiCallbackRef = async (response) => {
-    if (!response?.credential) return;
-    setAuthError('');
-    try {
-      const res = await api.exploreGoogleLogin(response.credential, authRoleRef.current);
-      if (res?.token) setToken(res.token);
-      setUser(res?.user || res);
-      setAuthModal(null);
-    } catch (err) {
-      setAuthModal('login');
-      setAuthError(err.message || 'Google sign-in failed');
-    }
-  };
-
-  useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return;
-    if (user) {
-      promptedRef.current = false;
-      try {
-        window.google?.accounts?.id?.cancel();
-      } catch {}
-      return;
-    }
-
-    let cancelled = false;
-
-    function setupGsi() {
-      if (cancelled || !window.google?.accounts?.id) return;
-      if (!gsiInitialized) {
-        window.google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          use_fedcm_for_prompt: true,
-          callback: (resp) => gsiCallbackRef?.(resp),
-        });
-        gsiInitialized = true;
-      }
-      setGsiReady(true);
-      if (!promptedRef.current) {
-        promptedRef.current = true;
-        try {
-          window.google.accounts.id.prompt();
-        } catch {}
-      }
-    }
-
-    if (window.google?.accounts?.id) {
-      setupGsi();
-    } else {
-      const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-      const script = existingScript || document.createElement('script');
-      if (!existingScript) {
-        script.src = 'https://accounts.google.com/gsi/client';
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-      }
-      script.addEventListener('load', setupGsi);
-      return () => {
-        cancelled = true;
-        script.removeEventListener('load', setupGsi);
-      };
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || !gsiReady || !authModal || !googleBtnRef.current) return;
-    if (!window.google?.accounts?.id) return;
-    googleBtnRef.current.innerHTML = '';
-    window.google.accounts.id.renderButton(googleBtnRef.current, {
-      theme: 'outline',
-      size: 'large',
-      shape: 'rectangular',
-      text: authModal === 'register' ? 'signup_with' : 'signin_with',
-      width: 360,
-    });
-  }, [authModal, gsiReady]);
 
   const isSuperAdmin = user?.role === 'super_admin';
   const isOwner = user?.role === 'owner';
@@ -1099,20 +1008,6 @@ export default function ExplorePropertiesPage() {
                     >
                       Property Owner
                     </button>
-                  </div>
-                </div>
-              )}
-
-              {GOOGLE_CLIENT_ID && (
-                <div className="space-y-3">
-                  <div
-                    ref={googleBtnRef}
-                    className="flex justify-center min-h-[42px] rounded-xl overflow-hidden"
-                  />
-                  <div className="relative flex items-center justify-center text-[11px] font-medium text-slate-400">
-                    <span className="h-px flex-1 bg-slate-200" />
-                    <span className="px-3">or continue with email</span>
-                    <span className="h-px flex-1 bg-slate-200" />
                   </div>
                 </div>
               )}

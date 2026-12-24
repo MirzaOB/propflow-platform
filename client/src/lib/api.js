@@ -89,12 +89,6 @@ export const api = {
       body: JSON.stringify({ name, email, password, role }),
     }),
 
-  exploreGoogleLogin: (credential, role = 'tenant') =>
-    request('/api/public/google', {
-      method: 'POST',
-      body: JSON.stringify({ credential, role }),
-    }),
-
   getMe: () => request('/api/auth/me'),
 
   changePassword: (current_password, new_password) =>
