@@ -783,14 +783,18 @@ export default function ExplorePropertiesPage() {
                       </span>
                     )}
                     <div className="absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5">
-                      {canRent && (
+                      {canRent && (p.details_locked ? p.approx_rent_range : p.monthly_rent_cents > 0) && (
                         <span className="px-2.5 py-1 rounded-lg bg-white/95 text-teal-900 text-xs font-bold shadow-sm">
-                          {formatMoney(p.monthly_rent_cents)}/mo
+                          {p.details_locked
+                            ? p.approx_rent_range
+                            : `${formatMoney(p.monthly_rent_cents)}/mo`}
                         </span>
                       )}
-                      {canBuy && p.sale_price_cents && (
+                      {canBuy && (p.details_locked ? p.approx_sale_range : p.sale_price_cents) && (
                         <span className="px-2.5 py-1 rounded-lg bg-sky-700/95 text-white text-xs font-bold shadow-sm">
-                          {formatMoney(p.sale_price_cents)}
+                          {p.details_locked
+                            ? p.approx_sale_range
+                            : formatMoney(p.sale_price_cents)}
                         </span>
                       )}
                     </div>
@@ -1158,9 +1162,15 @@ export default function ExplorePropertiesPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-teal-50 p-3">
-                <p className="text-teal-700">Price</p>
+                <p className="text-teal-700">
+                  {detailProp.details_locked ? 'Approx. Price' : 'Price'}
+                </p>
                 <p className="font-bold text-teal-900 mt-0.5">
-                  {detailProp.listing_type === 'Buy'
+                  {detailProp.details_locked
+                    ? detailProp.listing_type === 'Buy'
+                      ? detailProp.approx_sale_range || 'Sign in'
+                      : detailProp.approx_rent_range || detailProp.approx_sale_range || 'Sign in'
+                    : detailProp.listing_type === 'Buy'
                     ? formatMoney(detailProp.sale_price_cents)
                     : `${formatMoney(detailProp.monthly_rent_cents)}/mo`}
                 </p>

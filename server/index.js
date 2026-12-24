@@ -224,6 +224,21 @@ function maskAddressToCity(address) {
   return parts.length >= 2 ? parts.slice(-2).join(', ') : parts[0] || '';
 }
 
+function formatApproxRange(cents, isRent) {
+  const inr = Number(cents) || 0;
+  if (inr <= 0) return null;
+  const amount = inr / 100;
+  const low = Math.round(amount * 0.9);
+  const high = Math.round(amount * 1.1);
+  if (amount >= 10000000) {
+    return `~₹${(low / 10000000).toFixed(1)}–₹${(high / 10000000).toFixed(1)} Cr`;
+  }
+  if (amount >= 100000) {
+    return `~₹${(low / 100000).toFixed(1)}–₹${(high / 100000).toFixed(1)}L${isRent ? '/mo' : ''}`;
+  }
+  return `~₹${Math.round(low / 1000)}k–₹${Math.round(high / 1000)}k${isRent ? '/mo' : ''}`;
+}
+
 app.get('/api/public/properties', async (req, res) => {
   try {
     const authHeader = req.headers.authorization || '';
@@ -261,6 +276,10 @@ app.get('/api/public/properties', async (req, res) => {
         result.rows.map((row) => ({
           ...row,
           address: maskAddressToCity(row.address),
+          monthly_rent_cents: null,
+          sale_price_cents: null,
+          approx_rent_range: formatApproxRange(row.monthly_rent_cents, true),
+          approx_sale_range: formatApproxRange(row.sale_price_cents, false),
           owner_email: null,
           owner_phone: null,
           details_locked: true,

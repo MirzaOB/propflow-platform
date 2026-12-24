@@ -785,7 +785,7 @@ test('Multi-tenant owner_id isolation and Super Admin owner management work end-
   assert.equal(delRes.status, 200);
 });
 
-test('Public properties endpoint hides owner contact details until signed in', async () => {
+test('Public properties endpoint hides exact price and owner contact details until signed in', async () => {
   const res = await fetch(`${baseUrl}/api/public/properties`);
   assert.equal(res.status, 200);
   const rows = await res.json();
@@ -794,6 +794,9 @@ test('Public properties endpoint hides owner contact details until signed in', a
   assert.ok(guestFirst.name);
   assert.equal(guestFirst.owner_email, null);
   assert.equal(guestFirst.owner_phone, null);
+  assert.equal(guestFirst.monthly_rent_cents, null);
+  assert.equal(guestFirst.sale_price_cents, null);
+  assert.ok(guestFirst.approx_rent_range || guestFirst.approx_sale_range);
   assert.equal(guestFirst.details_locked, true);
 
   const { token } = await login('owner@demo.com');
@@ -803,6 +806,7 @@ test('Public properties endpoint hides owner contact details until signed in', a
   assert.equal(authRes.status, 200);
   const authRows = await authRes.json();
   assert.ok(authRows[0].owner_email);
+  assert.ok(authRows[0].monthly_rent_cents !== null || authRows[0].sale_price_cents !== null);
   assert.equal(authRows[0].details_locked, false);
 });
 
