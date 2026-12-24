@@ -837,23 +837,38 @@ export default function ExplorePropertiesPage() {
                         <p className="font-semibold text-slate-800">
                           {p.owner_name || 'Property Owner'}
                         </p>
-                        {p.owner_email && (
-                          <a
-                            href={`mailto:${p.owner_email}`}
-                            className="flex items-center gap-1.5 text-teal-700 hover:underline truncate"
+                        {user && !p.details_locked ? (
+                          <>
+                            {p.owner_email && (
+                              <a
+                                href={`mailto:${p.owner_email}`}
+                                className="flex items-center gap-1.5 text-teal-700 hover:underline truncate"
+                              >
+                                <Icon d={ICONS.mail} className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{p.owner_email}</span>
+                              </a>
+                            )}
+                            {p.owner_phone && (
+                              <a
+                                href={`tel:${p.owner_phone}`}
+                                className="flex items-center gap-1.5 text-slate-600 hover:text-teal-700"
+                              >
+                                <Icon d={ICONS.phone} className="w-3.5 h-3.5 shrink-0" />
+                                <span>{p.owner_phone}</span>
+                              </a>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthError('');
+                              setAuthModal('login');
+                            }}
+                            className="cursor-pointer text-left text-teal-700 font-semibold hover:underline"
                           >
-                            <Icon d={ICONS.mail} className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">{p.owner_email}</span>
-                          </a>
-                        )}
-                        {p.owner_phone && (
-                          <a
-                            href={`tel:${p.owner_phone}`}
-                            className="flex items-center gap-1.5 text-slate-600 hover:text-teal-700"
-                          >
-                            <Icon d={ICONS.phone} className="w-3.5 h-3.5 shrink-0" />
-                            <span>{p.owner_phone}</span>
-                          </a>
+                            Sign in to view full address &amp; owner contact
+                          </button>
                         )}
                       </div>
                     </div>
@@ -1160,9 +1175,23 @@ export default function ExplorePropertiesPage() {
               <p className="font-semibold text-slate-900">
                 Owner Contact: {detailProp.owner_name || 'Property Owner'}
               </p>
-              <p className="text-slate-600">
-                Email: {detailProp.owner_email || 'N/A'} | Phone: {detailProp.owner_phone || 'N/A'}
-              </p>
+              {user && !detailProp.details_locked ? (
+                <p className="text-slate-600">
+                  Email: {detailProp.owner_email || 'N/A'} | Phone: {detailProp.owner_phone || 'N/A'}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailProp(null);
+                    setAuthError('');
+                    setAuthModal('login');
+                  }}
+                  className="cursor-pointer text-teal-700 font-semibold hover:underline"
+                >
+                  Sign in to view full street address, email &amp; phone
+                </button>
+              )}
             </div>
 
             <form onSubmit={handleSubmitInquiry} className="space-y-3 border-t border-slate-100 pt-4">

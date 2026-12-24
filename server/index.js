@@ -216,8 +216,20 @@ async function convertImageToWebp(dataUrl, originalName = 'property-image') {
   };
 }
 
-app.get('/api/public/properties', async (_req, res) => {
+function maskAddressToCity(address) {
+  const parts = String(address || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts.length >= 2 ? parts.slice(-2).join(', ') : parts[0] || '';
+}
+
+app.get('/api/public/properties', async (req, res) => {
   try {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const viewer = token ? verifyToken(token) : null;
+
     const result = await pool.query(
       `SELECT p.id, p.name, p.address, p.owner_id,
               u.name AS owner_name, u.email AS owner_email, p.owner_phone,
@@ -243,7 +255,20 @@ app.get('/api/public/properties', async (_req, res) => {
        LEFT JOIN users u ON u.id = p.owner_id
        ORDER BY p.id DESC`
     );
-    res.json(result.rows);
+
+    if (!viewer) {
+      return res.json(
+        result.rows.map((row) => ({
+          ...row,
+          address: maskAddressToCity(row.address),
+          owner_email: null,
+          owner_phone: null,
+          details_locked: true,
+        }))
+      );
+    }
+
+    res.json(result.rows.map((row) => ({ ...row, details_locked: false })));
   } catch (err) {
     console.error('Get public properties error:', err);
     res.status(500).json({ error: 'Internal server error' });

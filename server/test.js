@@ -785,15 +785,25 @@ test('Multi-tenant owner_id isolation and Super Admin owner management work end-
   assert.equal(delRes.status, 200);
 });
 
-test('Public properties endpoint returns listings unauthenticated with owner contact details', async () => {
+test('Public properties endpoint hides owner contact details until signed in', async () => {
   const res = await fetch(`${baseUrl}/api/public/properties`);
   assert.equal(res.status, 200);
   const rows = await res.json();
   assert.ok(Array.isArray(rows) && rows.length > 0);
-  const first = rows[0];
-  assert.ok(first.name);
-  assert.ok(first.owner_email);
-  assert.ok('owner_phone' in first);
+  const guestFirst = rows[0];
+  assert.ok(guestFirst.name);
+  assert.equal(guestFirst.owner_email, null);
+  assert.equal(guestFirst.owner_phone, null);
+  assert.equal(guestFirst.details_locked, true);
+
+  const { token } = await login('owner@demo.com');
+  const authRes = await fetch(`${baseUrl}/api/public/properties`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(authRes.status, 200);
+  const authRows = await authRes.json();
+  assert.ok(authRows[0].owner_email);
+  assert.equal(authRows[0].details_locked, false);
 });
 
 test('Owner lists property with automatic WebP image conversion saved in DB and Super Admin can manage it', async () => {
