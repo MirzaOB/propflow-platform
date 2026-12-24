@@ -71,12 +71,6 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
 
-  register: (name, email, password) =>
-    request('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({ name, email, password }),
-    }),
-
   exploreLogin: (email, password) =>
     request('/api/public/login', {
       method: 'POST',
