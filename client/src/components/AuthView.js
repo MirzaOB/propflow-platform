@@ -6,6 +6,22 @@ import { api, setToken } from '../lib/api';
 import LegalFooter from './LegalFooter';
 
 function EyeIcon({ open }) {
+  async function handleDemoLogin(acct) {
+    setEmail(acct.email);
+    setPassword(acct.password);
+    setError('');
+    setLoading(true);
+    try {
+      const res = await api.login(acct.email, acct.password);
+      if (res?.token) setToken(res.token);
+      onAuthSuccess(res?.user || res);
+    } catch (err) {
+      setError(err.message || 'Demo login failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true" className="w-4 h-4">
       {open ? (
@@ -26,6 +42,13 @@ const HIGHLIGHTS = [
   'Isolated owner, tenant, staff & billing portals',
 ];
 
+const DEMO_ACCOUNTS = [
+  { label: 'Owner', email: 'owner@demo.com', password: 'password123' },
+  { label: 'Tenant', email: 'tenant@demo.com', password: 'password123' },
+  { label: 'Staff', email: 'staff@demo.com', password: 'password123' },
+  { label: 'Admin', email: 'admin@demo.com', password: 'password123' },
+];
+
 export default function AuthView({ onAuthSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,6 +66,22 @@ export default function AuthView({ onAuthSuccess }) {
       onAuthSuccess(res?.user || res);
     } catch (err) {
       setError(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDemoLogin(acct) {
+    setEmail(acct.email);
+    setPassword(acct.password);
+    setError('');
+    setLoading(true);
+    try {
+      const res = await api.login(acct.email, acct.password);
+      if (res?.token) setToken(res.token);
+      onAuthSuccess(res?.user || res);
+    } catch (err) {
+      setError(err.message || 'Demo login failed');
     } finally {
       setLoading(false);
     }
@@ -171,6 +210,27 @@ export default function AuthView({ onAuthSuccess }) {
                 {loading ? 'Signing in...' : 'Sign In to Property SaaS'}
               </button>
             </form>
+
+            <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <span className="font-semibold text-slate-700">Demo Credentials (Evaluators)</span>
+                <span>Password: <code className="font-mono text-slate-700">password123</code></span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {DEMO_ACCOUNTS.map((acct) => (
+                  <button
+                    key={acct.label}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleDemoLogin(acct)}
+                    title={acct.email}
+                    className="cursor-pointer rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100 px-2.5 py-1.5 text-[11px] font-semibold text-teal-900 transition disabled:opacity-50"
+                  >
+                    {acct.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <p className="mt-5 text-[11px] text-slate-500 leading-relaxed">
               Need a public marketplace account to buy, rent, or list properties?{' '}

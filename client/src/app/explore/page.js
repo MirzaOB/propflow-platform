@@ -147,6 +147,13 @@ export default function ExplorePropertiesPage() {
     loadInquiries();
   }, [user?.id]);
 
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('auth');
+    if ((param === 'register' || param === 'login') && !user) {
+      setAuthModal(param);
+    }
+  }, [user]);
+
   const isSuperAdmin = user?.role === 'super_admin';
   const isOwner = user?.role === 'owner';
   const canListProperty = isOwner || isSuperAdmin;
@@ -1093,6 +1100,45 @@ export default function ExplorePropertiesPage() {
                     : 'Sign In'}
                 </button>
               </form>
+
+              {authModal === 'login' && (
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-700">Demo Credentials</span>
+                    <span>Password: <code className="font-mono text-slate-700">password123</code></span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { label: 'Customer', email: 'explore.customer@demo.com' },
+                      { label: 'Property Owner', email: 'explore.owner@demo.com' },
+                    ].map((demo) => (
+                      <button
+                        key={demo.label}
+                        type="button"
+                        disabled={authBusy}
+                        onClick={async () => {
+                          setAuthError('');
+                          setAuthBusy(true);
+                          try {
+                            const res = await api.exploreLogin(demo.email, 'password123');
+                            if (res?.token) setToken(res.token);
+                            setUser(res?.user || res);
+                            setAuthModal(null);
+                          } catch (err) {
+                            setAuthError(err.message || 'Demo login failed');
+                          } finally {
+                            setAuthBusy(false);
+                          }
+                        }}
+                        title={demo.email}
+                        className="cursor-pointer rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 px-3 py-1.5 text-xs font-semibold text-teal-900 transition disabled:opacity-50"
+                      >
+                        {demo.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
